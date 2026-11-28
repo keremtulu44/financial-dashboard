@@ -1,5 +1,4 @@
 import pandas as pd
-import pytest
 
 import financial_dashboard.engines.auction_engine as auction
 from financial_dashboard.engines.auction_engine import AuctionConfig, AuctionProfile, AuctionVolumeProfileEngine

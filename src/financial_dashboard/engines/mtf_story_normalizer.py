@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from financial_dashboard.data.quality import DataQualityStatus
 
 from .market_structure_evidence import HANDSHAKE, MarketStructureExport

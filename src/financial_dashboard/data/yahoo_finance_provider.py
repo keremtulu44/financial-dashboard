@@ -10,7 +10,7 @@ import pandas as pd
 import yfinance as yf
 
 from .provider import MarketDataProvider
-from .schema import CANONICAL_COLUMNS, canonicalize_ohlcv
+from .schema import canonicalize_ohlcv
 
 
 class YahooFinanceError(RuntimeError):

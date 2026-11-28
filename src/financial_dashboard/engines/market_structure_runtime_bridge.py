@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from .market_structure import SIDE_HIGH, SwingPoint
+from .market_structure import SwingPoint
 from .market_structure_runtime import MarketStructureRuntime as _BaseRuntime
 from .market_structure_state import active_by_id
 

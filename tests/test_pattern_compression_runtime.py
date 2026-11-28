@@ -2,7 +2,6 @@ import pytest
 
 from financial_dashboard.engines.pattern_compression_core import (
     PATTERN_ASCENDING_TRIANGLE,
-    PROFILE_BALANCED,
     ST_BREAK_ATTEMPT,
     ST_BREAK_CANDIDATE,
     ST_BREAK_CONFIRMED,
@@ -14,11 +13,9 @@ from financial_dashboard.engines.pattern_compression_core import (
     ST_RETEST_OK,
     ST_RETEST_WAIT,
     PatternCandidate,
-    PatternCompressionConfig,
 )
 from financial_dashboard.engines.pattern_compression_runtime import (
     LifecycleBar,
-    PatternLifecycleConfig,
     PatternLifecycleRuntime,
     breakout_strength,
 )

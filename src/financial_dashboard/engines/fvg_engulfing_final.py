@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from typing import Any
-import math
 
 import pandas as pd
 
@@ -15,10 +14,6 @@ from .fvg_engulfing_engine import (
     _rma,
     ATR_LENGTH,
     FVG_CANDIDATE_QUALITY_OFFSET,
-    FVG_CANDIDATE_SIZE_FACTOR,
-    FVG_DISPLACEMENT_EXTRA_FACTOR,
-    FVG_PROGRESS_EXTRA_FACTOR,
-    FVG_SIZE_EXTRA_FACTOR,
     RETENTION_CLOSE_FLOOR,
     RETENTION_EFFICIENCY_FACTOR,
     SHOCK_CLOSE_UPPER,
@@ -26,8 +21,6 @@ from .fvg_engulfing_engine import (
     SHOCK_MIDDLE_LOW,
     SHOCK_MIDDLE_HIGH,
     SHOCK_DIRECTIONLESS_BODY_SHARE,
-    SHOCK_DIRECTIONLESS_WICK_SHARE,
-    SHOCK_JUMP_FACTOR,
     CONFLICT_PROGRESS_FACTOR,
 )
 from .fvg_engulfing_models import (

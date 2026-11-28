@@ -9,7 +9,6 @@ from financial_dashboard.engines import (
     BreakParticipationEvent,
     BreakStage,
     FinalParticipationState,
-    LifecycleStage,
     ParticipationLifecycleConfig,
     VolumeParticipationConfig,
     VolumeParticipationEngine,

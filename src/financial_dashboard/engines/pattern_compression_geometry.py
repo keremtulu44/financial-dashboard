@@ -17,7 +17,6 @@ from .pattern_compression_core import (
     PROFILE_SELECTIVE,
     PROFILE_SENSITIVE,
     PatternCandidate,
-    PatternCompressionConfig,
     PivotStore,
     age_quality,
     clamp,

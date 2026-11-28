@@ -6,7 +6,6 @@ import pytest
 
 from financial_dashboard.engines.volatility_bands_fib_engine import VolatilityBandsConfig
 from financial_dashboard.engines.volatility_bands_fib_final import (
-    BreakCandidate,
     CoherenceState,
     FibonacciState,
     MeaningfulPivot,

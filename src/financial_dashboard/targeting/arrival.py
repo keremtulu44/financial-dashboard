@@ -13,7 +13,6 @@ from .semantic_models import (
     ArrivalState,
     Objective,
     PositionedReaction,
-    ReactionKind,
     ReactionZone,
     SemanticOverallState,
     SemanticTargetingSnapshot,

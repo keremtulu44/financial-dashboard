@@ -17,7 +17,7 @@ def _tf(tf, role, direction=Direction.NEUTRAL, structural_state=None, pattern_st
         timeframe=tf,
         role=role,
         data_quality=DataQualityStatus.OK,
-        timestamp=f"2026-08-19T17:00:00+03:00",
+        timestamp="2026-08-19T17:00:00+03:00",
         structural_direction=direction,
         structural_state=structural_state,
         structural_quality=structural_quality,

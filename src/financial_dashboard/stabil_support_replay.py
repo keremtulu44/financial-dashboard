@@ -4,8 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-import pandas as pd
-
 from financial_dashboard.data.analysis_inputs import AnalysisInputSnapshot, load_analysis_inputs
 from financial_dashboard.data.engine_input import EngineInputBatch
 from financial_dashboard.data.identity import normalize_symbol

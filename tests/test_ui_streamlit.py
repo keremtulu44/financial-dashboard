@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
 
+from financial_dashboard.ui.runtime import default_cache_root
 from _ui_test_data import make_ui_store
 
 
@@ -24,6 +26,36 @@ VOLATILITY_PAGE_PATH = (
     / "pages"
     / "3_Volatility.py"
 )
+
+
+def test_app_module_is_importable_without_executing_the_ui() -> None:
+    """The Streamlit entrypoint must stay a script that only runs under __main__.
+
+    Importing it used to execute the whole page, so any import-based tooling
+    (linting, docs, tests) failed with "symbol must not be empty".
+    """
+
+    spec = importlib.util.spec_from_file_location("fd_ui_app_import_check", APP_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+
+    assert callable(module.main)
+
+
+def test_default_cache_root_prefers_env_then_live_smoke_then_data_cache(
+    tmp_path, monkeypatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FINANCIAL_DASHBOARD_CACHE", raising=False)
+
+    assert Path(default_cache_root()) == tmp_path / "data" / "cache"
+
+    (tmp_path / ".cache" / "live-smoke").mkdir(parents=True)
+    assert Path(default_cache_root()) == tmp_path / ".cache" / "live-smoke"
+
+    monkeypatch.setenv("FINANCIAL_DASHBOARD_CACHE", str(tmp_path / "explicit"))
+    assert Path(default_cache_root()) == tmp_path / "explicit"
 
 
 def test_streamlit_app_smoke_renders_workspace_without_decision_actions(

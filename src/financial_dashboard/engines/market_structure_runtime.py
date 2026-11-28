@@ -5,14 +5,11 @@ from dataclasses import dataclass
 from .market_structure import SCOPE_EXTERNAL, SCOPE_INTERNAL, SIDE_HIGH, SIDE_LOW, SWING_CANDIDATE, SWING_CONFIRMED, SwingPoint
 from .market_structure_evidence import MarketStructureExport, export_snapshot, structure_score
 from .market_structure_state import (
-    BREAK_NONE,
     EVENT_BOS,
     EVENT_CHOCH,
     EVENT_FALSE_BREAK,
     EVENT_SWEEP,
     EVENT_TRANSITION_FAIL,
-    ROLE_PROTECTED_HIGH,
-    ROLE_PROTECTED_LOW,
     STATE_BEARISH,
     STATE_BULLISH,
     STATE_NEUTRAL,
