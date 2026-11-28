@@ -25,6 +25,7 @@
 | Olgu | Kopya sayısı | Durum |
 |---|---|---|
 | `cache_fingerprint` | 2 (`data.analysis_inputs`, `ui.runtime`) | **Birleştirildi.** UI artık ince adaptör; tanım tek yerde. |
+| `_normalize_bar` | 3 (`order_block`, `volatility_bands_fib`, `volatility_direction_transition`) | **Birleştirildi.** `engines.base.normalize_bar` tek sahip. |
 
 `cache_fingerprint` yalnız kopya değil, **hatalıydı**: `(boyut, mtime)` çifti
 içerik değişimini kaçırıyordu. Boyu koruyup zaman damgasını geri yükleyen bir
@@ -69,21 +70,25 @@ bu **davranışsal** değil **yapısal** bir iyileştirme ve regresyon riski ta�
 
 ---
 
-## 4. Bulgu: normalleştirme tutarsızlığı (açık)
+## 4. Bulgu: normalleştirme tutarsızlığı (çözüldü)
 
-`_normalize_bar` iki farklı sözleşme uyguluyor:
+`_normalize_bar` iki farklı sözleşme uyguluyordu:
 
-| Modül | Zorunlu alanlar |
+| Modül | Zorunlu alanlar (önce) |
 |---|---|
 | `order_block_engine` | `open, high, low, close, volume` |
 | `volatility_direction_transition` | `timestamp, open, high, low, close, volume` |
 
-Yani aynı "bar" kavramı iki modülde farklı katılıkta doğrulanıyor; birinde
-`timestamp` eksikse sessizce geçiyor.
+**Neden hata olduğu kanıtlandı:** timestampsiz bir bar `order_block_engine`
+tarafından kabul ediliyor, hedef kanıta `source_time=None` olarak ulaşıyor ve
+`_metadata(..., fallback=None)` üzerinden **`available_at=None`** üretiyordu —
+yani "hiçbir zamanda bilinebilir" iddiası. Gerçek replay yolu
+(`target_evidence_replay`) `confirmations`'ı bar timestamp'inden doldurduğu için
+canlı akış etkilenmiyordu; açık motor API'sinde duruyordu.
 
-**Durum:** `order_block_engine`'in gevşek olması geriye dönük uyumluluk için
-bilinçli olabilir; **doğrulanmadı**. Karar verilmeden değiştirilmemeli —
-nedensel zaman disiplini (`timestamps` olmadan sıralama iddiası) buna bağlı.
+**Karar:** `timestamp` zorunlu. `engines/base.py::normalize_bar` artık tek sahip,
+üç motor ona delege ediyor. Testi `tests/test_engine_bar_contract.py`; sözleşme
+gevşetilirse dört test birden düşüyor.
 
 ---
 
@@ -99,10 +104,9 @@ nedensel zaman disiplini (`timestamps` olmadan sıralama iddiası) buna bağlı.
 ## 6. Kalan riskler (kayda geçti, düzeltilmedi)
 
 1. **`_sma`/`_ema`/`_true_ranges` birleştirmesi** — yapısal borç, Aşama 5.
-2. **`_normalize_bar` sözleşme farkı** — karar bekliyor.
-3. **`_atr_at` 4 tanım** — tabanlar bilinçli farklı; ortak imza zorlanmamalı.
+2. **`_atr_at` 4 tanım** — tabanlar bilinçli farklı; ortak imza zorlanmamalı.
 
-Bu üç madde **kasıtlı olarak** açık bırakıldı: her biri ya davranış değiştirir ya
+Bu iki madde **kasıtlı olarak** açık bırakıldı: her biri ya davranış değiştirir ya
 da henüz test güvencesi olmayan bir alanı yeniden düzenler.
 
 ---

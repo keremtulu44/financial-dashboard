@@ -7,6 +7,7 @@ from typing import Any
 import math
 import pandas as pd
 
+from .base import normalize_bar
 from .models import EngineResult
 from .volatility_bands_fib import VolatilityBandsFibEngine
 from .volatility_bands_fib_engine import VolatilityBandsConfig, VolatilityState
@@ -177,13 +178,7 @@ class VolatilityDirectionTransitionEngine:
 
     @staticmethod
     def _normalize_bar(bar: pd.Series | dict[str, Any]) -> dict[str, Any]:
-        row = dict(bar)
-        for key in ("timestamp", "open", "high", "low", "close", "volume"):
-            if key not in row:
-                raise ValueError(f"missing required field: {key}")
-        row.setdefault("is_closed", True)
-        row.setdefault("is_complete", True)
-        return row
+        return normalize_bar(bar)
 
     def _early_evidence(self, core_result: EngineResult | None) -> EarlyDirectionEvidence:
         rows = self._rows
