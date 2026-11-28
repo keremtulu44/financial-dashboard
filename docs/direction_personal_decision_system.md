@@ -124,7 +124,7 @@ Sıra önemlidir: üstteki madde tamamlanmadan alttakine geçmek borç üretir.
   dökümleri `exports/` altına alınır.
 - **Çıkış kriteri:** `main` CI yeşil, `git branch -r` temiz, repo kökünde veri dosyası yok.
 
-### Aşama 1 — Otorite grafiğini yaz (yarım gün, kod yok)
+### Aşama 1 — Otorite grafiğini yaz ([ölçüm: `docs/authority_map.md`](authority_map.md))
 
 - Bölüm 2.1 tablosu gerçek dosyalarla eşleştirilir: her olgu → tek modül.
 - Çelişki sahipliği tekilleştirilir (issue #77 Phase 3).

@@ -63,7 +63,7 @@ Local-first, deterministic OHLCV analysis workspace with independent multi-timef
   - composable chart layers for Structure, location and optional Targeting overlays
   - confluence/conflict/target overlays remain opt-in by default
 
-The full workspace boundary is documented in [Market Analysis Workspace Contract](docs/market_analysis_workspace_contract.md). Product identity and the authority philosophy are fixed in [Direction: Personal Decision System](docs/direction_personal_decision_system.md).
+The full workspace boundary is documented in [Market Analysis Workspace Contract](docs/market_analysis_workspace_contract.md). Product identity and the authority philosophy are fixed in [Direction: Personal Decision System](docs/direction_personal_decision_system.md); which module owns which fact is measured in [Authority Map](docs/authority_map.md).
 
 The analytical domains run continuously and independently. Higher-timeframe context does not disable lower-timeframe calculation or evidence retention. Lower-timeframe evidence cannot create a higher-timeframe structural fact. Weakening and recovery remain distinct states. Ham remains supporting evidence and cannot rewrite Market Structure, S/R, blockers, actions, or position state. Volume remains participation evidence and cannot create or replace BOS/CHoCH. Liquidity, Order Block, FVG and Engulfing retain their native facts; Targeting only composes causally available evidence.
 
