@@ -13,3 +13,8 @@ storage/*
 .DS_Store
 .idea/
 .vscode/
+
+# local caches and ad-hoc exports must never be committed (root-anchored)
+/data/
+/.cache/
+/exports/
