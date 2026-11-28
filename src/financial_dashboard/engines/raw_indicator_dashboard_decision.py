@@ -127,6 +127,101 @@ def _bias(state: SystemState) -> int:
     return 0
 
 
+@dataclass(frozen=True, slots=True)
+class _StateFacts:
+    """Every input the base-state table is allowed to read.
+
+    Passing one frozen record instead of ~20 closure variables keeps the table
+    reviewable: a rule can only depend on what is named here.
+    """
+
+    chart_allowed: bool
+    valid_evidence_count: int
+    valid_family_count: int
+    system_conflict: bool
+    upward_reaction: bool
+    downward_reaction: bool
+    strong_up_quorum: bool
+    strong_down_quorum: bool
+    healthy_up_quorum: bool
+    healthy_down_quorum: bool
+    developing_up_quorum: bool
+    developing_down_quorum: bool
+    pressure_up_quorum: bool
+    pressure_down_quorum: bool
+    family_score: float
+    strong_score: float
+    healthy_score: float
+    developing_score: float
+    pressure_score: float
+    decision_quality: float
+
+
+#: Minimum evidence scope before any directional state may be reported.
+MIN_VALID_EVIDENCE = 6
+MIN_VALID_FAMILIES = 3
+
+#: Quality floors that gate the upper states.
+STRONG_QUALITY_FLOOR = 75.0
+HEALTHY_QUALITY_FLOOR = 60.0
+
+# Ordered decision table: first match wins, top to bottom.
+#   - safety gates (synthetic data, insufficient scope) always outrank direction;
+#   - structural conflict outranks any directional read;
+#   - counter-trend reactions outrank continuation states;
+#   - strong > healthy > developing > pressure, then NEUTRAL.
+# Each row is (rule name, state, quorum field, score field, sign, quality floor).
+# ``None`` means "this rule does not use that column". Reordering the tuple
+# changes behaviour: the order *is* the state machine.
+STATE_RULES: tuple[
+    tuple[str, SystemState, str | None, str | None, int, float | None], ...
+] = (
+    ("chart not allowed", SystemState.SYNTHETIC_BLOCK, None, None, 0, None),
+    ("insufficient evidence scope", SystemState.DATA_WAIT, None, None, 0, None),
+    ("structural conflict", SystemState.CONFLICT, "system_conflict", None, 0, None),
+    ("counter-trend reaction up", SystemState.REACTION_UP, "upward_reaction", None, 0, None),
+    ("counter-trend reaction down", SystemState.REACTION_DOWN, "downward_reaction", None, 0, None),
+    ("strong up", SystemState.STRONG_UP, "strong_up_quorum", "strong_score", 1, STRONG_QUALITY_FLOOR),
+    ("strong down", SystemState.STRONG_DOWN, "strong_down_quorum", "strong_score", -1, STRONG_QUALITY_FLOOR),
+    ("healthy up", SystemState.HEALTHY_UP, "healthy_up_quorum", "healthy_score", 1, HEALTHY_QUALITY_FLOOR),
+    ("healthy down", SystemState.HEALTHY_DOWN, "healthy_down_quorum", "healthy_score", -1, HEALTHY_QUALITY_FLOOR),
+    ("developing up", SystemState.DEVELOPING_UP, "developing_up_quorum", "developing_score", 1, None),
+    ("developing down", SystemState.DEVELOPING_DOWN, "developing_down_quorum", "developing_score", -1, None),
+    ("pressure up", SystemState.PRESSURE_UP, "pressure_up_quorum", "pressure_score", 1, None),
+    ("pressure down", SystemState.PRESSURE_DOWN, "pressure_down_quorum", "pressure_score", -1, None),
+)
+
+
+def _rule_matches(rule: tuple[str, SystemState, str | None, str | None, int, float | None], f: _StateFacts) -> bool:
+    """Evaluate one table row against the facts. No branching on rule identity."""
+
+    name, _state, quorum_field, score_field, sign, quality_floor = rule
+
+    if name == "chart not allowed":
+        return not f.chart_allowed
+    if name == "insufficient evidence scope":
+        return f.valid_evidence_count < MIN_VALID_EVIDENCE or f.valid_family_count < MIN_VALID_FAMILIES
+    if quorum_field is None:
+        raise KeyError(f"unknown state rule: {name!r}")
+
+    if not getattr(f, quorum_field):
+        return False
+    if quality_floor is not None and f.decision_quality < quality_floor:
+        return False
+    if score_field is None:
+        return True
+    return sign * f.family_score >= getattr(f, score_field)
+
+
+def _resolve_base_state(facts: _StateFacts) -> SystemState:
+    """Evaluate the ordered table and return the first matching state."""
+
+    for rule in STATE_RULES:
+        if _rule_matches(rule, facts):
+            return rule[1]
+    return SystemState.NEUTRAL
+
+
 class HamDashboardDecisionEngine:
     """Ham Dashboard v2.3.7 Tur-2 family/quorum/system/export layer.
 
@@ -291,34 +386,30 @@ class HamDashboardDecisionEngine:
         pressure_up_quorum = up_count >= 2 and (p_up_w or m_up_w) and not strong_opp_up
         pressure_dn_quorum = down_count >= 2 and (p_dn_w or m_dn_w) and not strong_opp_dn
 
-        if not cfg.decision_chart_allowed:
-            base_state = SystemState.SYNTHETIC_BLOCK
-        elif raw.valid_evidence_count < 6 or valid_family_count < 3:
-            base_state = SystemState.DATA_WAIT
-        elif system_conflict:
-            base_state = SystemState.CONFLICT
-        elif upward_reaction:
-            base_state = SystemState.REACTION_UP
-        elif downward_reaction:
-            base_state = SystemState.REACTION_DOWN
-        elif strong_up_quorum and (family_score or 0.0) >= strong_score and decision_quality >= 75.0:
-            base_state = SystemState.STRONG_UP
-        elif strong_dn_quorum and (family_score or 0.0) <= -strong_score and decision_quality >= 75.0:
-            base_state = SystemState.STRONG_DOWN
-        elif healthy_up_quorum and (family_score or 0.0) >= healthy_score and decision_quality >= 60.0:
-            base_state = SystemState.HEALTHY_UP
-        elif healthy_dn_quorum and (family_score or 0.0) <= -healthy_score and decision_quality >= 60.0:
-            base_state = SystemState.HEALTHY_DOWN
-        elif developing_up_quorum and (family_score or 0.0) >= developing_score:
-            base_state = SystemState.DEVELOPING_UP
-        elif developing_dn_quorum and (family_score or 0.0) <= -developing_score:
-            base_state = SystemState.DEVELOPING_DOWN
-        elif pressure_up_quorum and (family_score or 0.0) >= pressure_score:
-            base_state = SystemState.PRESSURE_UP
-        elif pressure_dn_quorum and (family_score or 0.0) <= -pressure_score:
-            base_state = SystemState.PRESSURE_DOWN
-        else:
-            base_state = SystemState.NEUTRAL
+        base_state = _resolve_base_state(
+            _StateFacts(
+                chart_allowed=cfg.decision_chart_allowed,
+                valid_evidence_count=raw.valid_evidence_count,
+                valid_family_count=valid_family_count,
+                system_conflict=system_conflict,
+                upward_reaction=upward_reaction,
+                downward_reaction=downward_reaction,
+                strong_up_quorum=strong_up_quorum,
+                strong_down_quorum=strong_dn_quorum,
+                healthy_up_quorum=healthy_up_quorum,
+                healthy_down_quorum=healthy_dn_quorum,
+                developing_up_quorum=developing_up_quorum,
+                developing_down_quorum=developing_dn_quorum,
+                pressure_up_quorum=pressure_up_quorum,
+                pressure_down_quorum=pressure_dn_quorum,
+                family_score=family_score or 0.0,
+                strong_score=strong_score,
+                healthy_score=healthy_score,
+                developing_score=developing_score,
+                pressure_score=pressure_score,
+                decision_quality=decision_quality,
+            )
+        )
 
         previous = self._history[-1] if self._history else None
         coverage_stable = False
