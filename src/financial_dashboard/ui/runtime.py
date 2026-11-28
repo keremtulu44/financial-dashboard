@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -60,6 +61,23 @@ class CacheTimeframeStatus:
         if self.quality_status is None:
             return "UNREADABLE"
         return self.quality_status.value
+
+
+def default_cache_root() -> str:
+    """Resolve the cache directory used by every UI surface.
+
+    ``FINANCIAL_DASHBOARD_CACHE`` wins; otherwise the historical
+    ``.cache/live-smoke`` directory is preferred when it exists, then
+    ``./data/cache``.
+    """
+
+    configured = os.environ.get("FINANCIAL_DASHBOARD_CACHE")
+    if configured:
+        return configured
+    live_smoke = Path.cwd() / ".cache" / "live-smoke"
+    if live_smoke.exists():
+        return str(live_smoke)
+    return str(Path.cwd() / "data" / "cache")
 
 
 def _normalized_timeframes(timeframes: Iterable[str]) -> tuple[str, ...]:

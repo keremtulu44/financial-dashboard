@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import streamlit as st
 
-from financial_dashboard.ui.runtime import cache_fingerprint, discover_cached_symbols
+from financial_dashboard.ui.runtime import (
+    cache_fingerprint,
+    default_cache_root,
+    discover_cached_symbols,
+)
 from financial_dashboard.ui.stabil_support_runtime import replay_cached_stabil_support_history
 from financial_dashboard.ui.stabil_support_view_models import (
     stabil_support_event_counts_frame,
@@ -23,13 +26,6 @@ st.set_page_config(
     page_icon="▱",
     layout="wide",
 )
-
-
-def _default_cache_root() -> str:
-    configured = os.environ.get("FINANCIAL_DASHBOARD_CACHE")
-    if configured:
-        return configured
-    return str(Path.cwd() / "data" / "cache")
 
 
 @st.cache_data(show_spinner="Stabil support replay çalıştırılıyor…")
@@ -53,7 +49,7 @@ def _cached_replay(
 
 with st.sidebar:
     st.header("Stabil Support")
-    cache_root_input = st.text_input("Parquet cache dizini", value=_default_cache_root())
+    cache_root_input = st.text_input("Parquet cache dizini", value=default_cache_root())
     cache_root = str(Path(cache_root_input).expanduser().resolve(strict=False))
     symbols = discover_cached_symbols(cache_root, timeframes=("1d",))
     symbol = st.selectbox("Sembol", symbols) if symbols else ""

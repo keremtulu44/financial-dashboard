@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import plotly.graph_objects as go
@@ -12,6 +11,7 @@ from financial_dashboard.data.parquet_store import ParquetOHLCVStore
 from financial_dashboard.ui.chart_layers.targeting import add_targeting_layers
 from financial_dashboard.ui.runtime import (
     cache_fingerprint,
+    default_cache_root,
     discover_cached_symbols,
     inspect_symbol_cache,
     runnable_timeframes,
@@ -37,16 +37,6 @@ from financial_dashboard.ui.targeting_view_models import (
 
 
 st.set_page_config(page_title="Target Replay", page_icon="◎", layout="wide")
-
-
-def _default_cache_root() -> str:
-    configured = os.environ.get("FINANCIAL_DASHBOARD_CACHE")
-    if configured:
-        return configured
-    live_smoke = Path.cwd() / ".cache" / "live-smoke"
-    if live_smoke.exists():
-        return str(live_smoke)
-    return str(Path.cwd() / "data" / "cache")
 
 
 def _replay_signature(
@@ -162,7 +152,7 @@ st.caption(
 
 cache_root = str(
     Path(
-        st.sidebar.text_input("Parquet cache dizini", value=_default_cache_root())
+        st.sidebar.text_input("Parquet cache dizini", value=default_cache_root())
     ).expanduser().resolve(strict=False)
 )
 symbols = discover_cached_symbols(cache_root)

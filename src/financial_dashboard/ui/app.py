@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import streamlit as st
@@ -11,6 +10,7 @@ from financial_dashboard.engines.pattern_compression_core import PROFILE_VALUES
 from financial_dashboard.ui.charts import make_market_figure
 from financial_dashboard.ui.runtime import (
     cache_fingerprint,
+    default_cache_root,
     discover_cached_symbols,
     inspect_symbol_cache,
     replay_cached_workspace,
@@ -107,13 +107,6 @@ def _cached_workspace(
     )
 
 
-def _default_cache_root() -> str:
-    configured = os.environ.get("FINANCIAL_DASHBOARD_CACHE")
-    if configured:
-        return configured
-    return str(Path.cwd() / "data" / "cache")
-
-
 def _show_empty_state(cache_root: str) -> None:
     st.info(
         "Bu dizinde temel zaman dilimlerine ait Parquet dosyası bulunamadı. "
@@ -143,7 +136,7 @@ def main() -> None:
         st.header("Yerel inceleme")
         cache_root_input = st.text_input(
             "Parquet cache dizini",
-            value=_default_cache_root(),
+            value=default_cache_root(),
             help="Provider çağrısı yapılmaz; yalnızca var olan yerel cache okunur.",
         )
         cache_root = str(Path(cache_root_input).expanduser().resolve(strict=False))
@@ -642,4 +635,5 @@ def main() -> None:
         )
 
 
-main()
+if __name__ == "__main__":
+    main()
