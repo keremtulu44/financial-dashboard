@@ -7,7 +7,7 @@ from typing import Any
 
 import pandas as pd
 
-from .base import BaseEngine
+from .base import BaseEngine, ordered_bars
 from .models import Direction, EngineResult
 from .support_resistance_zones import (
     SupportResistanceZone,
@@ -629,7 +629,7 @@ class SupportResistanceRangeEngine(BaseEngine):
     def replay(self, frame: pd.DataFrame) -> list[EngineResult]:
         self._reset()
         results: list[EngineResult] = []
-        for _, bar in frame.iterrows():
+        for bar in ordered_bars(frame):
             result = self.update(bar)
             if result is not None:
                 results.append(result)

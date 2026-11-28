@@ -5,7 +5,7 @@ from typing import Any, Iterable
 
 import pandas as pd
 
-from .base import BaseEngine
+from .base import BaseEngine, ordered_bars
 from .models import Direction, EngineResult
 
 SCOPE_EXTERNAL = "EXTERNAL"
@@ -142,7 +142,7 @@ class MarketStructureEngine(BaseEngine):
     def replay(self, frame: pd.DataFrame) -> list[EngineResult]:
         self.reset()
         results: list[EngineResult] = []
-        for _, row in frame.iterrows():
+        for row in ordered_bars(frame):
             result = self.update(row)
             if result is not None:
                 results.append(result)

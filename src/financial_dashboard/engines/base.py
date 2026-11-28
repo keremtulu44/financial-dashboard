@@ -17,6 +17,21 @@ REQUIRED_BAR_FIELDS: tuple[str, ...] = (
 )
 
 
+def ordered_bars(frame: pd.DataFrame) -> list[pd.Series]:
+    """Return one forward-in-time sequence of bars for a replay.
+
+    Replay order *is* causality: feeding an engine rows in frame order silently
+    changed which bar was "current". Three engines sorted by timestamp and three
+    did not, so the guarantee depended on whoever built the frame. Sorting is
+    stable, so equal timestamps keep their input order.
+    """
+
+    return [
+        row
+        for _, row in frame.sort_values("timestamp", kind="stable").reset_index(drop=True).iterrows()
+    ]
+
+
 def normalize_bar(bar: pd.Series | dict[str, Any]) -> dict[str, Any]:
     """Validate and normalize one engine input bar.
 

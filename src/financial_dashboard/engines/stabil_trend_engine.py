@@ -256,15 +256,10 @@ def _rma(values: list[float], length: int) -> list[float | None]:
 
 
 def _atr(frame: pd.DataFrame, length: int = 14) -> list[float | None]:
-    tr: list[float] = []
-    for i, row in frame.iterrows():
-        h, l = float(row.high), float(row.low)
-        if i == 0:
-            tr.append(h - l)
-        else:
-            pc = float(frame.iloc[i - 1].close)
-            tr.append(max(h - l, abs(h - pc), abs(l - pc)))
-    return _rma(tr, length)
+    # Validate the frame ONCE here: ``i`` is a row label, not a position, so the
+    # old ``frame.iloc[i - 1]`` silently assumed a RangeIndex that nothing in
+    # this module declared. Everything below is plain list arithmetic.
+    return _rma(_true_ranges(frame), length)
 
 
 def _rolling_mean(values: list[float], length: int) -> list[float | None]:
@@ -500,12 +495,15 @@ def _daily_snapshot(frame: pd.DataFrame, weekly: WeeklyTrendState, cfg: StabilTr
 
 
 def _true_ranges(frame: pd.DataFrame) -> list[float]:
+    highs = frame["high"].astype(float).tolist()
+    lows = frame["low"].astype(float).tolist()
+    closes = frame["close"].astype(float).tolist()
     out: list[float] = []
-    for i, row in frame.iterrows():
-        h, l = float(row.high), float(row.low)
-        if i == 0: out.append(h - l)
+    for i, (h, l) in enumerate(zip(highs, lows)):
+        if i == 0:
+            out.append(h - l)
         else:
-            pc = float(frame.iloc[i - 1].close)
+            pc = closes[i - 1]
             out.append(max(h - l, abs(h - pc), abs(l - pc)))
     return out
 

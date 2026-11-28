@@ -7,6 +7,7 @@ from typing import Any, Iterable, Sequence
 
 import pandas as pd
 
+from .base import ordered_bars
 from .market_structure_events import (
     MarketStructureEventRecord,
     StructureEventConfirmation,
@@ -371,7 +372,7 @@ class VolumeEvidenceEngine:
 
     def replay(self, data: pd.DataFrame) -> tuple[VolumeEvidenceSnapshot, ...]:
         self._reset()
-        for _, row in data.iterrows():
+        for row in ordered_bars(data):
             self.update(row)
         return self.history
 

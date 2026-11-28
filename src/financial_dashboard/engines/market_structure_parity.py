@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from .base import ordered_bars
 from .market_structure_engine import MarketStructureEngine
 
 TV_COLUMNS = {
@@ -45,7 +46,7 @@ class ParityReport:
 def replay_export(engine: MarketStructureEngine, frame: pd.DataFrame) -> pd.DataFrame:
     engine.reset()
     rows: list[dict[str, object]] = []
-    for _, bar in frame.iterrows():
+    for bar in ordered_bars(frame):
         result = engine.update(bar)
         if result is None or not bool(bar.get("is_closed", True)):
             continue

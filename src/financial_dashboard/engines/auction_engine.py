@@ -5,7 +5,7 @@ from typing import Any
 
 import pandas as pd
 
-from .base import BaseEngine
+from .base import BaseEngine, ordered_bars
 from .models import Direction, EngineResult
 
 
@@ -653,7 +653,7 @@ class AuctionVolumeProfileEngine(BaseEngine):
     def replay(self, frame: pd.DataFrame) -> list[EngineResult]:
         self.reset()
         out: list[EngineResult] = []
-        for _, row in frame.iterrows():
+        for row in ordered_bars(frame):
             result = self.update(row)
             if result is not None:
                 out.append(result)
