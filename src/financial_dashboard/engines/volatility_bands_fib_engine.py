@@ -476,7 +476,7 @@ class VolatilityBandsFibEngine(BaseEngine):
             higher=i>0 and closes[i]>closes[i-1]; lowerc=i>0 and closes[i]<closes[i-1]
             for key,val in (("above",above),("below",below),("uz",uz),("lz",lz),("uoc",uoc),("loc",loc),("ut",ut),("lt",lt),("uot",uot),("lot",lot),("higher",higher),("lowerc",lowerc)):
                 d[key]=val
-            hist=lambda k:[x.get(k,False) for x in calc]+[d[k]]
+            hist=lambda k,cur=d:[x.get(k,False) for x in calc]+[cur[k]]
             obs=int(p["band_obs"])
             above_s=_share(hist("above"),i,obs); below_s=_share(hist("below"),i,obs); uz_s=_share(hist("uz"),i,obs); lz_s=_share(hist("lz"),i,obs); uoc_s=_share(hist("uoc"),i,obs); loc_s=_share(hist("loc"),i,obs); ut_s=_share(hist("ut"),i,obs); lt_s=_share(hist("lt"),i,obs); higher_s=_share(hist("higher"),i,obs); lower_s=_share(hist("lowerc"),i,obs)
             d.update(above_s=above_s,below_s=below_s,uz_s=uz_s,lz_s=lz_s,uoc_s=uoc_s,loc_s=loc_s,ut_s=ut_s,lt_s=lt_s,higher_s=higher_s,lower_s=lower_s)

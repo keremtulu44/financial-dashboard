@@ -19,6 +19,7 @@ from .pattern_compression_core import (
     ST_GEOMETRY,
     ST_INVALID,
     ST_MATURING,
+    ST_NONE,
     ST_PREP,
     ST_RETESTING,
     ST_RETEST_OK,

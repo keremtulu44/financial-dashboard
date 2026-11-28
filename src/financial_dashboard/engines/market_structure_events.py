@@ -285,10 +285,10 @@ class MarketStructureEventLedger:
 
         for base_record in self._records:
             same_index = latest_index(
-                lambda record: (
-                    record.scope == base_record.scope
-                    and record.event_type == base_record.event_type
-                    and record.direction is base_record.direction
+                lambda record, base=base_record: (
+                    record.scope == base.scope
+                    and record.event_type == base.event_type
+                    and record.direction is base.direction
                     and record.relevance is StructureEventRelevance.CURRENT
                 )
             )
@@ -300,10 +300,10 @@ class MarketStructureEventLedger:
 
             if base_record.event_type == EVENT_BOS:
                 choch_index = latest_index(
-                    lambda record: (
-                        record.scope == base_record.scope
+                    lambda record, base=base_record: (
+                        record.scope == base.scope
                         and record.event_type == EVENT_CHOCH
-                        and record.direction is base_record.direction
+                        and record.direction is base.direction
                         and record.validity is StructureEventValidity.VALID
                         and record.outcome is StructureEventOutcome.PENDING
                     )
@@ -318,10 +318,10 @@ class MarketStructureEventLedger:
 
             if base_record.event_type == EVENT_TRANSITION_FAIL:
                 choch_index = latest_index(
-                    lambda record: (
-                        record.scope == base_record.scope
+                    lambda record, base=base_record: (
+                        record.scope == base.scope
                         and record.event_type == EVENT_CHOCH
-                        and int(record.direction) == -int(base_record.direction)
+                        and int(record.direction) == -int(base.direction)
                         and record.validity is StructureEventValidity.VALID
                         and record.outcome is StructureEventOutcome.PENDING
                     )

@@ -16,6 +16,7 @@ from financial_dashboard.engines.pattern_compression_core import (
     ST_DEFINED,
     ST_GEOMETRY,
     ST_INVALID,
+    ST_NONE,
     ST_PREP,
     ST_WEAK,
     PatternCandidate,
@@ -263,3 +264,31 @@ def test_break_timeout_recovers_to_normal_preparation_state() -> None:
         config=config,
     )
     assert result.state == ST_PREP
+
+
+def test_invalid_candidate_returns_no_formation_state_instead_of_raising() -> None:
+    """Regression: the invalid-candidate branch referenced an unimported ST_NONE,
+    so this path raised NameError instead of reporting "no formation"."""
+
+    config = PatternCompressionConfig(profile=PROFILE_BALANCED)
+    candidate = PatternCandidate()
+    assert candidate.valid is False
+
+    result = evaluate_normal_state(
+        candidate,
+        current_state=ST_CANDIDATE,
+        bar_index=1,
+        close=100.0,
+        safe_atr=1.0,
+        config=config,
+    )
+
+    assert result.state == ST_NONE
+    assert result.invalid_reason == "Yeterli teyitli geometri yok"
+    assert result.defined is False
+    assert result.mature is False
+    assert result.prep is False
+    assert result.weak is False
+    assert result.invalid is False
+    assert result.hard_geometry_invalid is False
+    assert result.active_minimum_quality == config.resolve().min_raw_quality

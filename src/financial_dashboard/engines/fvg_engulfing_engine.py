@@ -8,8 +8,6 @@ import pandas as pd
 
 from .fvg_engulfing_models import (
     ATR_LENGTH,
-    ENGULFING_DEEP_RETRACE_THRESHOLD,
-    ENGULFING_PARTIAL_RETRACE_THRESHOLD,
     FLOW_LENGTH,
     FVG_CANDIDATE_QUALITY_OFFSET,
     FVG_CANDIDATE_SIZE_FACTOR,
@@ -688,32 +686,64 @@ class FvgEngulfingEngine:
             bull_embedded = (5.0 if bull_alignment else 0.0) + (5.0 if bull_counter_absent else 0.0) if bull_geom else 0.0
             bear_embedded = (5.0 if bear_alignment else 0.0) + (5.0 if bear_counter_absent else 0.0) if bear_geom else 0.0
 
-            def fvg_quality(is_bull: bool) -> float:
-                geom = bull_geom if is_bull else bear_geom
+            # Keep the directional facts as explicit per-side parameters instead of
+            # letting the closure read the loop's mutable locals: the bound values stay
+            # tied to the bar that defined them even if the closure is deferred.
+            def _fvg_side_quality(
+                *,
+                geom: bool,
+                gap_metric: float,
+                close_metric: float,
+                progress_metric: float,
+                defense: bool,
+                invalid: bool,
+                alignment: bool,
+                counter_absent: bool,
+                body_atr: float,
+                body_share: float,
+                efficiency: float,
+            ) -> float:
                 if not geom:
                     return 0.0
-                gap_metric = bull_gap_atr if is_bull else bear_gap_atr
-                close_metric = middle_close_loc if is_bull else 1.0 - middle_close_loc
-                progress_metric = max(three_progress_atr, 0.0) if is_bull else max(-three_progress_atr, 0.0)
-                defense = bull_defense if is_bull else bear_defense
-                invalid = bull_invalid if is_bull else bear_invalid
-                alignment = bull_alignment if is_bull else bear_alignment
-                counter_absent = bull_counter_absent if is_bull else bear_counter_absent
                 return _clamp(
                     _ratio_score(gap_metric, t.minimum_fvg_size_atr, mintick) * 0.15 +
-                    _ratio_score(middle_body_atr, t.minimum_displacement_body_atr, mintick) * 0.15 +
-                    _ratio_score(middle_body_share, t.minimum_displacement_body_share, mintick) * 0.12 +
+                    _ratio_score(body_atr, t.minimum_displacement_body_atr, mintick) * 0.15 +
+                    _ratio_score(body_share, t.minimum_displacement_body_share, mintick) * 0.12 +
                     _ratio_score(close_metric, t.minimum_displacement_close_location, mintick) * 0.12 +
                     _ratio_score(progress_metric, t.minimum_fvg_progress_atr, mintick) * 0.12 +
-                    _ratio_score(three_eff, t.minimum_fvg_efficiency, mintick) * 0.12 +
+                    _ratio_score(efficiency, t.minimum_fvg_efficiency, mintick) * 0.12 +
                     (12.0 if defense and not invalid else 0.0) +
                     (5.0 if alignment else 0.0) +
                     (5.0 if counter_absent else 0.0),
                     0.0, 100.0,
                 )
 
-            bull_quality = fvg_quality(True)
-            bear_quality = fvg_quality(False)
+            bull_quality = _fvg_side_quality(
+                geom=bull_geom,
+                gap_metric=bull_gap_atr,
+                close_metric=middle_close_loc,
+                progress_metric=max(three_progress_atr, 0.0),
+                defense=bull_defense,
+                invalid=bull_invalid,
+                alignment=bull_alignment,
+                counter_absent=bull_counter_absent,
+                body_atr=middle_body_atr,
+                body_share=middle_body_share,
+                efficiency=three_eff,
+            )
+            bear_quality = _fvg_side_quality(
+                geom=bear_geom,
+                gap_metric=bear_gap_atr,
+                close_metric=1.0 - middle_close_loc,
+                progress_metric=max(-three_progress_atr, 0.0),
+                defense=bear_defense,
+                invalid=bear_invalid,
+                alignment=bear_alignment,
+                counter_absent=bear_counter_absent,
+                body_atr=middle_body_atr,
+                body_share=middle_body_share,
+                efficiency=three_eff,
+            )
             min_candidate_evidence = max(t.minimum_fvg_evidence - 1, 5)
             min_candidate_quality = max(t.minimum_fvg_quality - FVG_CANDIDATE_QUALITY_OFFSET, 30.0)
             bull_candidate_size = bull_gap_atr >= t.minimum_fvg_size_atr * FVG_CANDIDATE_SIZE_FACTOR

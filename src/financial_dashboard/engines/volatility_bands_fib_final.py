@@ -13,7 +13,6 @@ from .volatility_bands_fib_engine import (
     BandState,
     DataQualityStatus,
     VolatilityBandsConfig,
-    VolatilityBandsExport,
     VolatilityBandsFibEngine as _VolatilityBandsCoreEngine,
     VolatilityState,
     _clamp,
@@ -451,7 +450,7 @@ class VolatilityBandsFibEngine(_VolatilityBandsCoreEngine):
         elif structure==StructureState.INSUFFICIENT: structure_q=15.0
         else:
             structure_q=_clamp((20 if history_ready else 0)+(min(20,_safe_div(float(swing["range_atr"]),self.minimum_swing_range_atr,0)*14) if swing["valid"] else 0)+(25 if bull_seq or bear_seq else 10 if equality else 5)+(25 if up_conf or dn_conf else 15 if up_cand or dn_cand else 0)+(10 if int(swing["age"])<=self.structure_context_memory_bars else 5 if int(swing["age"])<=self.structure_context_memory_bars*2 else 0)-(10 if bull_weak or bear_weak else 0)-(35 if structural_conflict else 0)); structure_q=min(49,structure_q) if structure==StructureState.CONFLICT else structure_q
-        self._bull_context_history.append(bool(bull_seq or up_conf)); self._bear_context_history.append(bool(bear_seq or dn_conf)); fib_state:FibonacciState=fib["state"]; fib_healthy=fib_state in (FibonacciState.EXTENSION,FibonacciState.AT_EXTREME,FibonacciState.SHALLOW_RETRACEMENT,FibonacciState.NORMAL_RETRACEMENT,FibonacciState.RECLAIM); deepcrit=fib_state in (FibonacciState.DEEP_RETRACEMENT,FibonacciState.CRITICAL_RETRACEMENT)
+        self._bull_context_history.append(bool(bull_seq or up_conf)); self._bear_context_history.append(bool(bear_seq or dn_conf)); fib_state:FibonacciState=fib["state"]; deepcrit=fib_state in (FibonacciState.DEEP_RETRACEMENT,FibonacciState.CRITICAL_RETRACEMENT)
         if not data_ready: align=StructureFibAlignment.PENDING
         elif structural_conflict or (fib["invalidated"] and not natural_counter): align=StructureFibAlignment.CONFLICT
         elif natural_counter and deepcrit: align=StructureFibAlignment.DEEP_PULLBACK

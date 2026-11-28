@@ -383,7 +383,6 @@ def _daily_snapshot(frame: pd.DataFrame, weekly: WeeklyTrendState, cfg: StabilTr
         return DailyTrendSnapshot()
     atr = _atr(frame)
     ema = _ema(frame["close"], cfg.daily_ema_len)
-    body = (frame["close"].astype(float) - frame["open"].astype(float)).abs()
     atr5 = _rma(_true_ranges(frame), 5)
     atr20 = _rma(_true_ranges(frame), 20)
     volume_avg = frame["volume"].astype(float).rolling(20).mean()

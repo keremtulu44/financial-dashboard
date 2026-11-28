@@ -25,8 +25,6 @@ class VolatilityBandsFibEngine(_FinalVolatilityBandsFibEngine):
             return super()._band_quality_exact(band_state, vol_state)
 
         closes = [float(r["close"]) for r in self._rows]
-        highs = [float(r["high"]) for r in self._rows]
-        lows = [float(r["low"]) for r in self._rows]
         atrs = self._atr_series()
 
         def basic(k: int) -> tuple[float, float, float, float, float] | None:
