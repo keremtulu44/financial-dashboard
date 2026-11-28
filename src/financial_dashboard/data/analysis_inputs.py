@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
@@ -25,7 +27,7 @@ class AnalysisInputSnapshot:
     symbol: str
     timeframes: tuple[str, ...]
     by_timeframe: Mapping[str, TimeframeInputSnapshot]
-    fingerprint: tuple[tuple[str, int, int], ...]
+    fingerprint: tuple[tuple[str, int, int, str], ...]
 
     def for_timeframe(self, timeframe: str) -> TimeframeInputSnapshot:
         normalized = timeframe.strip().lower()
@@ -46,21 +48,44 @@ class AnalysisInputSnapshot:
             raise ValueError(f"analysis input snapshot missing timeframe(s): {missing!r}")
 
 
+def _content_digest(path: Path) -> str:
+    """Digest the bytes, not just the metadata.
+
+    ``(size, mtime)`` looks sufficient but is not: a rewrite that keeps the
+    length lets metadata be restored, so different content produced an
+    identical fingerprint. Cached frames are read into memory right after
+    this call, so the checksum is paid only at load time.
+    """
+
+    digest = hashlib.blake2b(digest_size=16)
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def cache_fingerprint(
     store: ParquetOHLCVStore,
     *,
     symbol: str,
     timeframes: tuple[str, ...],
-) -> tuple[tuple[str, int, int], ...]:
+) -> tuple[tuple[str, int, int, str], ...]:
+    """Identify the exact cache content behind a replay.
+
+    Returns ``(timeframe, size, mtime_ns, content_digest)`` per timeframe. The
+    content digest is what makes the fail-closed snapshot check meaningful;
+    metadata alone cannot detect a same-length rewrite.
+    """
+
     normalized_symbol = normalize_symbol(symbol)
-    rows: list[tuple[str, int, int]] = []
+    rows: list[tuple[str, int, int, str]] = []
     for timeframe in timeframes:
         path = store.path_for(normalized_symbol, timeframe)
         if path.exists():
             stat = path.stat()
-            rows.append((timeframe, stat.st_size, stat.st_mtime_ns))
+            rows.append((timeframe, stat.st_size, stat.st_mtime_ns, _content_digest(path)))
         else:
-            rows.append((timeframe, -1, -1))
+            rows.append((timeframe, -1, -1, ""))
     return tuple(rows)
 
 

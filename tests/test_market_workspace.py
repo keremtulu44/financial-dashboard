@@ -174,3 +174,36 @@ def test_workspace_rejects_cache_mutation_during_one_replay(tmp_path, monkeypatc
     monkeypatch.setattr(workspace_module.HamMTFEvidenceReplayRunner, "replay", replay_and_touch)
     with pytest.raises(CacheSnapshotChangedError, match="cache files changed"):
         MarketAnalysisWorkspaceRunner(store).run(symbol="THYAO", timeframes=ANALYSIS_TIMEFRAMES)
+
+
+def test_fingerprint_detects_same_length_rewrite_with_restored_mtime(tmp_path) -> None:
+    """The fail-closed snapshot check must look at content, not file metadata.
+
+    ``(size, mtime)`` was the whole fingerprint, so a rewrite that kept the
+    byte length and restored the timestamp produced an identical fingerprint
+    and the workspace happily replayed a cache it had never validated.
+    """
+
+    from financial_dashboard.data.analysis_inputs import cache_fingerprint
+    from financial_dashboard.data.parquet_store import ParquetOHLCVStore
+
+    store = ParquetOHLCVStore(tmp_path)
+    path = store.path_for("THYAO", "1d")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"ORIGINAL-CONTENT")
+    os.utime(path, ns=(1_000_000_000, 1_000_000_000))
+
+    before = cache_fingerprint(store, symbol="THYAO", timeframes=("1d",))
+    stat = path.stat()
+
+    # same length, same mtime -> only a content digest can notice
+    path.write_bytes(b"TAMPERED-CONTENT")
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+
+    after = cache_fingerprint(store, symbol="THYAO", timeframes=("1d",))
+
+    assert path.stat().st_size == stat.st_size
+    assert path.stat().st_mtime_ns == stat.st_mtime_ns
+    assert before != after
+    assert before[0][0] == "1d"
+    assert before[0][3] and before[0][3] != after[0][3]

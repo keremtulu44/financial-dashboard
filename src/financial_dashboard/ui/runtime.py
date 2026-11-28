@@ -7,6 +7,9 @@ from typing import Any, Iterable
 
 from financial_dashboard.analysis_config import ANALYSIS_TIMEFRAMES, normalize_timeframes
 from financial_dashboard.data.identity import normalize_symbol
+from financial_dashboard.data.analysis_inputs import (
+    cache_fingerprint as cache_fingerprint_inputs,
+)
 from financial_dashboard.data.parquet_store import ParquetOHLCVStore
 from financial_dashboard.data.quality import DataQualityStatus, assess_ohlcv_quality
 from financial_dashboard.engines.pattern_compression_core import PatternCompressionConfig
@@ -279,16 +282,19 @@ def cache_fingerprint(
     *,
     symbol: str,
     timeframes: tuple[str, ...] = ANALYSIS_TIMEFRAMES,
-) -> tuple[tuple[str, int, int], ...]:
-    normalized = _normalized_timeframes(timeframes)
+) -> tuple[tuple[str, int, int, str], ...]:
+    """Return the cache fingerprint for a UI selection.
+
+    This is a thin adapter: ``data.analysis_inputs.cache_fingerprint`` owns the
+    definition so the UI cache key and the replay fail-closed check can never
+    drift apart. Both use the same timeframes as ``replay_cached_workspace``,
+    which normalizes with the analysis contract; a narrower list here would let
+    a change in an unlisted timeframe go unnoticed.
+    """
+
     store = ParquetOHLCVStore(Path(cache_root).expanduser())
-    clean_symbol = normalize_symbol(symbol)
-    fingerprint: list[tuple[str, int, int]] = []
-    for timeframe in normalized:
-        path = store.path_for(clean_symbol, timeframe)
-        if path.exists():
-            stat = path.stat()
-            fingerprint.append((timeframe, stat.st_size, stat.st_mtime_ns))
-        else:
-            fingerprint.append((timeframe, -1, -1))
-    return tuple(fingerprint)
+    return cache_fingerprint_inputs(
+        store,
+        symbol=normalize_symbol(symbol),
+        timeframes=tuple(timeframes),
+    )
