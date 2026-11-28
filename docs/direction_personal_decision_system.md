@@ -149,7 +149,7 @@ Sıra önemlidir: üstteki madde tamamlanmadan alttakine geçmek borç üretir.
 - Yeni domain eklemek yasak (Aşama 0–3 bitene kadar).
 - **Çıkış kriteri:** Bölüm 1.1'deki cümle tek ekranda karşılanıyor.
 
-### Aşama 5 — Kural tablolarına geçiş
+### Aşama 5 — Kural tablolarına geçiş ([ilk adım: `authority_map.md` §7](authority_map.md))
 
 - En yoğun üç fonksiyon (`_compute_last`, `_update_tur2`, `_decide`) açık kural tablosuna çevrilir.
 - Puan/veto eklenmez; **kural görünür** olur.

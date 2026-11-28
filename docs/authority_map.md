@@ -152,6 +152,56 @@ da henüz test güvencesi olmayan bir alanı yeniden düzenler.
 
 ---
 
+## 7. Aşama 5: kural tabloları (ilk adım tamam)
+
+### 7.1 Ne yapıldı
+
+`raw_indicator_dashboard_decision._decide` içindeki 13 dallı `if/elif` zinciri,
+sıralı bir **veri tablosuna** çevrildi:
+
+```
+("strong up", SystemState.STRONG_UP, "strong_up_quorum", "strong_score", +1, 75.0)
+```
+
+| Sütun | Anlamı |
+|---|---|
+| kural adı | insan okunur kimlik |
+| durum | eşleşince üretilen `SystemState` |
+| quorum alanı | `_StateFacts` içindeki hangi bayrak |
+| skor alanı | hangi eşik |
+| işaret | `+1` / `-1` (yön) |
+| kalite tabanı | altında bu kural tetiklenmez |
+
+`_rule_matches` artık **kural kimliğine göre dallanmıyor**, sütunları okuyor.
+Bu ayrım kritik: aksi hâlde aynı `if/elif` yalnızca bir yardımcıya taşınmış olurdu.
+
+### 7.2 Davranış korundu (ölçüldü)
+
+Refactor'dan **önce** 7⁴ = 2401 girdi kombinasyonu karakterize edildi; 12 durumun
+tamamı ve her birinin dağılımı sabitlendi. Refactor sonrası **tek bir sonuç
+değişmedi**.
+
+Sıralamanın yük taşıdığı da test edildi: `structural conflict` satırı ile
+`healthy up` satırı yer değiştirildiğinde dağılım bozuluyor. Yani tablo süs
+değil, **devlet makinesinin kendisi**.
+
+### 7.3 Ne çözülmedi (dürüst sınır)
+
+- **`_decide` hâlâ 215 satır / C901 18.** Tablo yalnız *temel durumu* kapsıyor.
+  Zayıflama (weakening), önceki durum geçmişi, gerekçe metinleri ve kalite
+  hesabı hâlâ akış içinde. Bunlar da tablolaştırılabilir, ama **her biri kendi
+  karakterizasyon testini gerektirir**; tek commit'te yapmak riskli.
+- **`_compute_last` (325 dal) ve `_update_tur2` (≈43 dal) dokunulmadı.** İkisi de
+  ağırlıklı olarak *aritmetik*, karar değil. Tabloya çevirmek kazanç değil,
+  gürültü üretir. Onlar için doğru araç farklı: ara değerleri adlandırmak.
+- **`fvg_engulfing_engine._calculate_series` (411 satır)** aynı gerekçeyle açık.
+
+**Kural:** bir sonraki tablolaştırma adayı, *karar* fonksiyonu olmalı; içinde
+`if/elif` ile **durum** seçen bir yer. Sadece uzun diye bir aritmetik bloğa
+dokunulmaz.
+
+---
+
 ## 7. Kural (bundan sonrası için)
 
 > Bir olgu iki modülde hesaplanıyorsa, **biri yanlıştır** — ya da biri fazladır.
