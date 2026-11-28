@@ -130,7 +130,7 @@ Sıra önemlidir: üstteki madde tamamlanmadan alttakine geçmek borç üretir.
 - Çelişki sahipliği tekilleştirilir (issue #77 Phase 3).
 - **Çıkış kriteri:** "şu olgu iki yerde hesaplanıyor" diyebileceğimiz bir satır kalmaz.
 
-### Aşama 2 — Durum/determinizm politikası
+### Aşama 2 — Durum/determinizm politikası ([ölçüm: `docs/state_determinism_policy.md`](state_determinism_policy.md))
 
 - Her bilgi parçası üç sınıftan birine atanır: **kalıcı**, **türetilen**, **replay'de yeniden
   hesaplanan**.
