@@ -8,14 +8,15 @@ version = "0.1.0"
 description = "Local-first OHLCV analysis and financial dashboard engine"
 requires-python = ">=3.11"
 dependencies = [
-    "pandas>=2.2",
-    "pyarrow>=16",
+    "pandas>=2.2,<4",
+    "pyarrow>=16,<27",
     "yfinance>=0.2.65,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
+    "ruff>=0.6",
 ]
 ui = [
     "streamlit>=1.40,<2",
@@ -36,3 +37,18 @@ where = ["src"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 200
+
+[tool.ruff.lint]
+# Start with the rules that catch real defects, not style preferences.
+select = ["E4", "E9", "F", "B"]
+ignore = [
+    "B905",  # zip(strict=...) is a deliberate, separate migration
+    "E741",  # single-letter locals (l, x, d) are used deliberately in dense math
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B023"]  # pytest fixtures and lambdas are intentionally loose here
