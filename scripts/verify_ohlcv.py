@@ -25,6 +25,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,7 +50,12 @@ class FileReport:
     warnings: list[str] = field(default_factory=list)
 
 
-def _check_frame(frame: pd.DataFrame, name: str) -> tuple[list[str], list[str]]:
+def _check_frame(
+    frame: pd.DataFrame,
+    name: str,
+    *,
+    instrument_kind: str = "equity",
+) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
 
@@ -107,10 +113,18 @@ def _check_frame(frame: pd.DataFrame, name: str) -> tuple[list[str], list[str]]:
         if (frame["volume"] < 0).any():
             errors.append("negative volume values")
         if float(frame["volume"].abs().sum()) == 0.0:
-            errors.append(
-                "volume is zero across every row -- volume-quality indicators "
-                "never finish warmup, so every state is degraded",
-            )
+            # An index, commodity or FX series genuinely has no volume. Failing it
+            # would force someone to invent volume to satisfy the gate, which is
+            # exactly the corruption this gate exists to prevent. Declared by
+            # _instruments.json, which import_ohlcv.py derives from the archive
+            # layout -- never by a hard-coded symbol list.
+            if instrument_kind == "macro":
+                warnings.append("volume is absent (macro instrument) -- volume-based evidence is unavailable")
+            else:
+                errors.append(
+                    "volume is zero across every row on an equity -- volume-quality "
+                    "indicators never finish warmup, so every state is degraded",
+                )
         else:
             zero_share = float((frame["volume"] == 0).mean())
             if zero_share > 0.10:
@@ -154,10 +168,25 @@ def _cross_timeframe_check(
         daily_end = pd.to_datetime(daily["timestamp"]).max()
         hourly_start = pd.to_datetime(hourly["timestamp"]).min()
         hourly_end = pd.to_datetime(hourly["timestamp"]).max()
-        if daily_start < hourly_start or daily_end > hourly_end:
+        # A wider daily span is not a defect: providers simply keep daily history
+        # longer. The defect this check exists for is the opposite -- intraday data
+        # reaching *beyond* the daily series, which would mean one of them was
+        # stitched from a different instrument or revision.
+        # Compare calendar dates, not timestamps: a daily bar is stamped at 00:00
+        # while an intraday bar on the same day is stamped later, so a raw
+        # timestamp comparison flags every symbol whose data ends on the same day.
+        if hourly_start.date() < daily_start.date() or hourly_end.date() > daily_end.date():
             problems.append(
-                f"{symbol}: 1d span [{daily_start:%Y-%m-%d} .. {daily_end:%Y-%m-%d}] "
-                f"is wider than 1h span [{hourly_start:%Y-%m-%d} .. {hourly_end:%Y-%m-%d}]",
+                f"{symbol}: 1h span [{hourly_start:%Y-%m-%d} .. {hourly_end:%Y-%m-%d}] "
+                f"reaches outside 1d span [{daily_start:%Y-%m-%d} .. {daily_end:%Y-%m-%d}]",
+            )
+
+        daily_range = float((daily["high"] - daily["low"]).median())
+        hourly_range = float((hourly["high"] - hourly["low"]).median())
+        if daily_range > 0 and hourly_range > 0 and hourly_range > daily_range:
+            problems.append(
+                f"{symbol}: median hourly range ({hourly_range:.4f}) exceeds median "
+                f"daily range ({daily_range:.4f}) -- timeframes look swapped",
             )
     return problems
 
@@ -193,6 +222,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.size_only or not parquet_files:
         return 1 if over_budget else 0
 
+    instruments_path = archive / "_instruments.json"
+    instruments: dict[str, str] = {}
+    if instruments_path.exists():
+        try:
+            instruments = json.loads(instruments_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            print(f"WARN  cannot parse {instruments_path}; assuming every file is an equity")
+
     reports: list[FileReport] = []
     frames: dict[str, pd.DataFrame] = {}
 
@@ -205,7 +242,12 @@ def main(argv: list[str] | None = None) -> int:
             reports.append(report)
             continue
         report.rows = len(frame)
-        report.errors, report.warnings = _check_frame(frame, path.name)
+        symbol_of_file = path.name.partition("__")[0]
+        report.errors, report.warnings = _check_frame(
+            frame,
+            path.name,
+            instrument_kind=instruments.get(symbol_of_file, "equity"),
+        )
         frames[path.name] = frame
         reports.append(report)
 

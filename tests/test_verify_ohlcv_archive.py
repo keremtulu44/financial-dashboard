@@ -138,16 +138,72 @@ def test_size_only_skips_content_checks(tmp_path: Path) -> None:
     assert verify_ohlcv.main(["--archive", str(tmp_path), "--size-only"]) == 0
 
 
-def test_daily_span_wider_than_hourly_fails(tmp_path: Path) -> None:
-    """Cross-timeframe sanity: a symbol's daily span must sit inside its hourly span."""
+def test_wider_daily_span_passes(tmp_path: Path) -> None:
+    """Longer daily history than intraday history is normal, not a defect.
+
+    Measured on the real archive: daily bars start 2024-10 while hourly bars only
+    start 2025-06. Treating that as corruption would block the entire archive for
+    a property every provider has.
+    """
+    daily = _frame(bars=120)
+    hourly = _frame(bars=120, seed=2)
+    hourly["timeframe"] = "1h"
+    hourly["timestamp"] = pd.date_range(
+        "2024-03-01", periods=120, freq="1h", tz="Europe/Istanbul",
+    )
+    daily.to_parquet(tmp_path / "TEST__1d.parquet")
+    hourly.to_parquet(tmp_path / "TEST__1h.parquet")
+    assert _run(tmp_path) == 0
+
+
+def test_intraday_span_outside_daily_fails(tmp_path: Path) -> None:
+    """The real defect: intraday data reaching past the daily series."""
     daily = _frame(bars=120)
     hourly = _frame(bars=120, seed=2)
     hourly["timeframe"] = "1h"
     hourly["timestamp"] = pd.date_range(
         "2024-01-01", periods=120, freq="1h", tz="Europe/Istanbul",
     )
+    daily = daily.iloc[60:]  # daily series starts later than hourly
     daily.to_parquet(tmp_path / "TEST__1d.parquet")
     hourly.to_parquet(tmp_path / "TEST__1h.parquet")
+    assert _run(tmp_path) == 1
+
+
+def test_swapped_timeframes_fail(tmp_path: Path) -> None:
+    """Hourly range wider than daily range means the pair was swapped."""
+    daily = _frame(bars=120)
+    hourly = _frame(bars=120, seed=2)
+    hourly["timeframe"] = "1h"
+    hourly["timestamp"] = pd.date_range(
+        "2024-01-01", periods=120, freq="1h", tz="Europe/Istanbul",
+    )
+    hourly["high"] = hourly["close"] + 50.0
+    hourly["low"] = hourly["close"] - 50.0
+    daily.to_parquet(tmp_path / "TEST__1d.parquet")
+    hourly.to_parquet(tmp_path / "TEST__1h.parquet")
+    assert _run(tmp_path) == 1
+
+
+def test_macro_instrument_without_volume_warns_only(tmp_path: Path) -> None:
+    """An index genuinely has no volume; inventing some would be corruption."""
+    import json
+
+    _frame(volume=False).to_parquet(tmp_path / "XU100__1d.parquet")
+    (tmp_path / "_instruments.json").write_text(
+        json.dumps({"XU100": "macro"}), encoding="utf-8",
+    )
+    assert _run(tmp_path) == 0
+    assert verify_ohlcv.main(["--archive", str(tmp_path), "--strict"]) == 1
+
+
+def test_equity_without_volume_fails_even_with_manifest(tmp_path: Path) -> None:
+    import json
+
+    _frame(volume=False).to_parquet(tmp_path / "THYAO__1d.parquet")
+    (tmp_path / "_instruments.json").write_text(
+        json.dumps({"THYAO": "equity"}), encoding="utf-8",
+    )
     assert _run(tmp_path) == 1
 
 

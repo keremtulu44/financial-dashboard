@@ -16,22 +16,29 @@ storage/*
 
 # local caches and ad-hoc exports must never be committed (root-anchored)
 /data/*
-!/data/ohlcv/
 /.cache/
 /exports/
 
 # ---------------------------------------------------------------------------
-# Committed OHLCV archive (data/ohlcv/).
+# Committed market data lives in data/ and is un-ignored by path.
 #
-# The two rules above hide the data directory, and `*.parquet` on line 11 hides
-# every parquet file in the repo. Both are correct as defaults: ad-hoc exports
-# and local caches must never be committed. But the historical OHLCV archive is
-# the one dataset this project cannot regenerate -- if it is lost, every
-# evaluation result becomes unreproducible. So it is un-ignored explicitly,
-# by path, after the rules that would otherwise hide it.
+# Three defaults would otherwise hide it: '/data/*' above, '*.parquet' on
+# line 11, and the fact that un-ignoring a directory does NOT un-ignore the
+# files inside it. All three stay, because ad-hoc exports and local caches must
+# never be committed. The un-ignore is explicit, ordered last so it wins, and
+# covers files as well as directories. Verified by tests/test_data_layout.py
+# rather than by reading this file.
 #
-# Keep this archive small and verified: run `python scripts/verify_ohlcv.py`
-# before committing. Anything over ~120 MB belongs outside the repository.
+#   data/raw/    provider-shaped source files (csv.gz / json), archived as-is
+#   data/ohlcv/  canonical parquet, the form every engine reads
+#
+# Keep both under ~110 MB combined; run `python scripts/verify_ohlcv.py`.
 # ---------------------------------------------------------------------------
+!/data/raw/
+!/data/ohlcv/
 !/data/ohlcv/**/*.parquet
 !/data/ohlcv/*.parquet
+!/data/raw/**/*.gz
+!/data/raw/*.gz
+!/data/raw/**/*.json
+!/data/ohlcv/*.json

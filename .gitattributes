@@ -1,6 +1,10 @@
-# Committed OHLCV archive: parquet is binary. Never diff merged textually,
-# never attempt a textual merge -- a silent line-level merge would corrupt bars.
+# Committed market data is binary. Never diff merged textually and never allow a
+# textual merge: a line-level merge inside a bar file would corrupt bars silently.
 *.parquet binary -diff -merge -text
+*.gz      binary -diff -merge -text
 
-# Sample data must stay byte-exact across checkouts.
-*.parquet eol=lf
+# Source archives are already compressed; do not double-compress or "fix" them.
+*.gz -text
+
+# JSON manifests are text and should stay reviewable.
+*.json text eol=lf
