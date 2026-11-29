@@ -55,49 +55,73 @@ Ama zamansal out-of-sample hâlâ zayıf (§6).
 
 ---
 
-## 4. İki gerçek bug
+## 4. Hizalama sorunu — KAPATILDI
 
-### Bug A — `filter_bist_session` günlük barları **tamamen** siliyor
+### Ne ölçüldü
 
-`bist_session.py:82`: `session.open_time <= bar_time < close_time` → `10:00 <= 00:00` = **False**.
+Barların zaman damgası seansla üç ayrı şekilde çelişiyordu:
 
-Günlük barlar 00:00 damgalı. Sonuç: **503 günlük bar → 0 bar**, hata vermeden.
-
-| TF | Ham | Filtre sonrası | Kayıp |
+| TF | Damgalar | Bar/gün | Sıfır hacim |
 |---|---|---|---|
-| 1h | 3253 | 2889 | %11 |
-| 2h | 1500 | 1198 | %20 |
-| 4h | 1500 | 997 | %34 |
-| **1d** | **503** | **0** | **%100** |
+| 1h | 09:30, 10:30, …, 17:30 | 9 | **09:30 barında, dosyaların %98'inde** |
+| 2h | **09:00**, 11:00, 13:00, 15:00, 17:00 | 5 | %0 |
+| 4h | **09:00**, 13:00, 17:00 | 3 | %0 |
+| 1d | 00:00 | 1 | 0 |
 
-Bu, boru hattına `filter_bist_session` eklenirse tüm günlük analizin sessizce
-boşalacağı anlamına gelir. **Sessiz veri kaybı, en tehlikeli hata sınıfı.**
+Dikkat: 1h ile 2h/4h **farklı ızgarada** (09:30 vs 09:00). Tek bir kural ikisine de
+uymuyor.
 
-### Bug B — 1h/2h/4h barları seansa göre **kayık**
+### Hacim kanıtı hangi soruyu bitirdi
 
-Barlar saat başı damgalı (`09:00`, `10:00`, …) ama seans 10:00'da açılıyor.
+Zaman damgası tek başına ayırt etmiyor: 09:00 damgası "09:00–11:00 bitti" de olabilir,
+"09:00–10:00 başladı" da. **Hacim ayırt ediyor:**
 
-| TF | Gerçek bar sınırları | Seans | Bar/gün |
+| TF | 09:xx barının hacmi | Sonraki bar | Yorum |
 |---|---|---|---|
-| 1h | 09:30–10:30, 10:30–11:30, … | 10:00–18:00 | **9** (beklenen 8) |
-| 2h | 09:30–11:30, 11:30–13:30, 13:30–15:30, 15:30–17:30, **17:30–18:00** | 10:00–18:00 | **5** (beklenen 4) |
-| 4h | 09:30–13:30, 13:30–17:30, **17:30–18:00** | 10:00–18:00 | **3** (beklenen 2) |
+| 1h | **0** (THYAO) | 10,2M (günün en yükseği) | İşlem görmemiş → açılış müzayedesi |
+| 2h | **13,5M** (günün en yükseği) | 6,3M | İşlem görmüş → seansa ait |
 
-İki sonuç:
-1. Seans filtresi 09:xx barını atar → her zaman **ilk bar** kaybolur.
-2. Kalan barlar 30 dk kayık; 2h/4h son barı yalnız 30 dakikalık bir dilim.
+Yani:
+- **1h**: 09:30 barı 09:30–10:30 aralığını kapsıyor, açılış öncesi müzayede kısmı
+  işlem görmüyor → hacim 0. Bu bar **atılmalı**.
+- **2h/4h**: 09:00 barı seansın **en değerli** barı → **korunmalı**.
 
-**Seans dışı bar yok** — sorun kayma, kapsam değil. Bu iyi haber: veri kaybı yok,
-yalnız hizalama yanlış.
+### Kural (koda yazılan)
 
-### Bug A ile B'nin ortak kökü
+Barlar saat başına göre değil, **kanıta** göre elenir:
 
-`BistEquitySession` seans içi (intraday) barlar için yazılmış ve günlük barı
-"seans içi" sayıyor; ayrıca damganın bar **başlangıcı** mı **bitişi** mi olduğunu
-bilmiyor. İkisi de varsayım değil, ölçülmüş gerçek: 1d 00:00 damgalı, 1h 09:30
-başlangıçlı.
+1. Açılış öncesi damgalı ve **hacmi sıfır** olan barlar müzayedekaldır → atılır.
+   (Tüm karede hacim sıfırsa — endeksler — kanıt yoktur, **dokunulmaz**.)
+2. Aksi hâlde, açılış öncesi bar **açılışa ulaşmıyorsa** atılır; ulaşıyorsa kalır.
+   (30m @ 09:00 → 09:00–09:30, ulaşmaz → atılır. 1h @ 09:30 → 09:30–10:30, ulaşır → kalır.)
+3. İkisi de tutmuyorsa **veri korunur**. Tahminle veri silmek, bu filtrenin
+   üretebileceği en kötü sonuçtur.
 
----
+### Sonuç
+
+| Sembol | TF | Önce | Sonra | İlk bar | Sıfır hacim |
+|---|---|---|---|---|---|
+| THYAO | 1h | 3254 | **2890** | 10:30 | %11 → **%0** |
+| THYAO | 2h | 1500 | **1500** | 09:00 | %0 → %0 |
+| THYAO | 4h | 1500 | **1500** | 09:00 | %0 → %0 |
+| THYAO | 1d | 503 | **503** | — | %0 → %0 |
+| XU100 | 1h | 3254 | **3254** | 09:30 | %100 → %100 (kanıt yok, korunur) |
+
+**2h/4h tek bir bar kaybetmedi.** 1h müzayedeyi kaybetti, hacim kalitesi düzeldi.
+1d tam. Negatif doğrulama: kanıt kuralı kapatılınca 3 test düşüyor.
+
+### Neden "bar/gün 8 olmalı" demedim
+
+1h'de 8'e zorlamak 10:30 barını da silmek demek — günün en yüksek hacimli barı.
+**Bar sınırı olgudur, seans matematiği beklentidir.** Olgu kazanır.
+
+### Açık kalan (bilinçli)
+
+- Bar damgası **bar başlangıcı** (1h ve 2h/4h için ölçümle doğrulandı). Kaynakta
+  hiç var olmayan damga uydurulmadı.
+- 2h/4h son barı (17:00) ile seans kapanışı (18:00) arasındaki 1 saat, 4h için
+  kapsanmıyor; 2h'de 17:00–19:00 aralığı kapanışa taşıyor. Bu, sağlayıcının
+  ızgarasından kaynaklanıyor ve **değiştirilmedi**.
 
 ## 5. Hacim: sorun sadece 1h, sebebi seans kayması
 

@@ -61,10 +61,90 @@ def _localized_timestamp_series(frame: pd.DataFrame, timezone: str) -> pd.Series
 
 
 #: Timeframes whose bars span the whole session rather than sitting inside it.
-#: A daily bar is stamped at midnight (or at the session open) and represents the
-#: entire day, so comparing its clock time against the intraday window would drop
-#: every one of them. Measured on the imported archive: 503 daily bars -> 0.
+#: A daily bar is stamped at midnight and represents the entire day, so comparing
+#: its clock time against the intraday window would drop every one of them.
+#: Measured on the imported archive: 503 daily bars -> 0.
 SESSION_SPANNING_TIMEFRAMES = frozenset({"1d", "1w", "1mo"})
+
+#: Bar duration per timeframe, in minutes. A 5-minute bar stamped 10:00 covers
+#: 10:00-10:05; a 1h bar stamped 09:30 covers 09:30-10:30.
+#:
+#: Note that the imported archives use two different stamp conventions, measured:
+#: 1h bars are stamped at bar start (09:30, inside a 10:00 session only partly),
+#: while 2h/4h bars are stamped on the hour (09:00, 11:00, ...) and land wholly
+#: inside the session. resolve_bar_semantics() handles that per frame; this table
+#: only knows durations.
+BAR_MINUTES = {
+    "1m": 1, "5m": 5, "15m": 15, "30m": 30,
+    "1h": 60, "2h": 120, "4h": 240,
+    "1d": 1440, "1w": 10080, "1mo": 43200,
+}
+
+
+def bar_minutes_for(timeframe: str) -> int | None:
+    """Duration of one bar of ``timeframe`` in minutes, or ``None`` if unknown."""
+    return BAR_MINUTES.get(timeframe.strip().lower())
+
+
+def pre_open_bars_are_auction(frame: pd.DataFrame) -> bool:
+    """Whether bars stamped before the session open are auction artefacts.
+
+    Evidence, not convention. The imported archive mixes two intraday conventions
+    and no timestamp rule alone can tell them apart, because 09:00 for a 2h bar and
+    09:30 for a 1h bar are both simply "before the 10:00 open":
+
+    * **2h/4h** are stamped 09:00 and that bar carries the *largest* volume of the
+      day (measured on THYAO: 13.5M against 6.3M for the next bar). It traded, so it
+      belongs to the session; dropping it would delete the day's most informative
+      bar.
+    * **1h** is stamped 09:30, covers 09:30-10:30, and carries *zero* volume on 98%
+      of files while the 10:30 bar carries the day's largest (10.2M). It did not
+      trade; it is the pre-open auction.
+
+    Two pieces of evidence, in this order:
+
+    1. **Zero-volume pre-open bars** are auction artefacts, whatever the stamp
+       convention -- a bar that reached the session cannot have zero volume while
+       the rest of the frame trades. Indices have zero volume everywhere, so this
+       rule only fires when the frame trades at all.
+    2. Otherwise the pre-open bars cover a window that ends at the open. A 1h bar
+       stamped 09:30 covers 09:30-10:30 and does not; a 2h bar stamped 09:00 covers
+       09:00-11:00 and does.
+
+    When neither holds, the bars are kept: deleting data on a guess is the one
+    outcome this filter must never produce.
+    """
+    if frame.empty or "timeframe" not in frame.columns:
+        return False
+    clock = frame["timestamp"].dt.time
+    before_open = clock < BistEquitySession().open_time
+    if not bool(before_open.any()):
+        return False
+
+    if "volume" in frame.columns:
+        pre_open_volume = float(frame.loc[before_open, "volume"].fillna(0.0).median())
+        after_open_volume = float(frame.loc[~before_open, "volume"].fillna(0.0).median())
+        if after_open_volume > 0.0 and pre_open_volume <= 0.0:
+            return True  # evidence 1: these bars did not trade
+
+    timeframes = set(frame["timeframe"].dropna().astype(str))
+    if len(timeframes) != 1:
+        return False
+    minutes = bar_minutes_for(timeframes.pop())
+    if minutes is None:
+        return False
+
+    session = BistEquitySession()
+    open_delta = pd.Timedelta(
+        hours=session.open_time.hour, minutes=session.open_time.minute,
+    )
+    for stamp in frame.loc[before_open, "timestamp"]:
+        # A bar stamped at S covering [S, S+minutes) includes the open only when
+        # S + minutes > open. A 1h bar at 09:30 reaches 10:30 and does.
+        clock_delta = pd.Timedelta(hours=stamp.hour, minutes=stamp.minute)
+        if clock_delta + pd.Timedelta(minutes=minutes) > open_delta:
+            return False
+    return True  # evidence 2: the pre-open window ends before the open
 
 
 def filter_bist_session(frame: pd.DataFrame, session: BistEquitySession | None = None) -> pd.DataFrame:
@@ -91,14 +171,27 @@ def filter_bist_session(frame: pd.DataFrame, session: BistEquitySession | None =
         keep = [session.is_trading_date(session_date) for session_date in work["timestamp"].dt.date]
         return work.loc[keep].sort_values("timestamp", kind="stable").reset_index(drop=True)
 
+    # Intraday membership is decided by the clock, with one measured exception:
+    # bars stamped before the open are dropped only when they provably did not
+    # trade. See pre_open_bars_are_auction() for the evidence behind that.
+    drop_pre_open = pre_open_bars_are_auction(work)
+
     dates = work["timestamp"].dt.date
     clock = work["timestamp"].dt.time
 
     keep = []
     for session_date, bar_time in zip(dates, clock, strict=True):
-        valid_date = session.is_trading_date(session_date)
+        if not session.is_trading_date(session_date):
+            keep.append(False)
+            continue
         close_time = session.close_for(session_date)
-        keep.append(valid_date and session.open_time <= bar_time < close_time)
+        if bar_time >= close_time:
+            keep.append(False)
+            continue
+        if bar_time < session.open_time:
+            keep.append(not drop_pre_open)
+            continue
+        keep.append(True)
     return work.loc[keep].sort_values("timestamp", kind="stable").reset_index(drop=True)
 
 

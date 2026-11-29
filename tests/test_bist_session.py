@@ -44,6 +44,8 @@ def test_filter_bist_session_keeps_only_regular_continuous_window() -> None:
     result = filter_bist_session(raw)
 
     assert result.iloc[0]["timestamp"].strftime("%H:%M") == "10:00"
+    # A bar stamped 17:55 covers 17:55-18:00 and is inside a session closing at
+    # 18:00. A bar stamped 18:00 covers 18:00-18:05 and is not, so it is excluded.
     assert result.iloc[-1]["timestamp"].strftime("%H:%M") == "17:55"
     assert len(result) == 96
 
@@ -197,5 +199,83 @@ def test_filter_bist_session_intraday_unchanged_by_daily_rule() -> None:
     raw = _canonical_5m("2026-08-19 09:50", 100)
     result = filter_bist_session(raw)
 
+    # 09:50-09:55 do not trade, 10:00-10:05 ... 17:55-18:00 do: 96 bars, not 100.
     assert len(result) == 96
     assert str(result.iloc[0]["timestamp"].strftime("%H:%M")) == "10:00"
+
+
+def _intraday(timeframe: str, stamps: list[str], volumes: list[float]) -> pd.DataFrame:
+    # Stamps are Istanbul wall-clock, so they must be localised, not converted.
+    dates = pd.to_datetime(["2026-08-19 " + stamp for stamp in stamps])
+    dates = dates.tz_localize("Europe/Istanbul")
+    return pd.DataFrame(
+        {
+            "timestamp": dates,
+            "open": 100.0,
+            "high": 101.0,
+            "low": 99.0,
+            "close": 100.5,
+            "volume": volumes,
+            "symbol": "TEST",
+            "timeframe": timeframe,
+            "is_closed": True,
+            "is_complete": True,
+            "source": "test",
+        },
+    )
+
+
+def test_pre_open_zero_volume_bar_is_dropped_as_auction() -> None:
+    """Measured on the archive: the 1h bar stamped 09:30 has zero volume on 98% of
+    files while 10:30 carries the day's largest. It is the pre-open auction."""
+    frame = _intraday(
+        "1h",
+        ["09:30", "10:30", "11:30"],
+        [0.0, 10_000_000.0, 4_000_000.0],
+    )
+    result = filter_bist_session(frame)
+
+    assert len(result) == 2
+    assert result.iloc[0]["timestamp"].strftime("%H:%M") == "10:30"
+
+
+def test_pre_open_traded_bar_is_kept() -> None:
+    """2h/4h bars are stamped 09:00 and that bar carries the day's largest volume.
+    It traded, so it is part of the session and must survive the filter."""
+    frame = _intraday(
+        "2h",
+        ["09:00", "11:00", "13:00", "15:00", "17:00"],
+        [13_500_000.0, 6_300_000.0, 4_600_000.0, 6_700_000.0, 8_400_000.0],
+    )
+    result = filter_bist_session(frame)
+
+    assert len(result) == 5
+    assert result.iloc[0]["timestamp"].strftime("%H:%M") == "09:00"
+
+
+def test_all_zero_volume_keeps_pre_open_bars_when_no_evidence() -> None:
+    """An index has no volume anywhere, so there is no evidence either way.
+    Deleting bars on a guess is the failure mode this filter must not have."""
+    frame = _intraday("1h", ["09:30", "10:30", "11:30"], [0.0, 0.0, 0.0])
+
+    assert len(filter_bist_session(frame)) == 3
+
+
+def test_bar_spanning_the_open_is_not_dropped_without_volume_evidence() -> None:
+    """A 1h bar stamped 09:30 covers 09:30-10:30 and therefore reaches the session.
+    Without volume evidence it is kept, not guessed away."""
+    frame = _intraday("1h", ["09:30", "10:30"], [5.0, 5.0])
+
+    assert len(filter_bist_session(frame)) == 2
+
+
+def test_bar_ending_before_the_open_is_dropped_without_volume_evidence() -> None:
+    """A 2h bar stamped 09:00 covers 09:00-11:00 under a start convention, which
+    also reaches the open -- but a 30m bar stamped 09:00 covers 09:00-09:30, which
+    does not, so it cannot be inside the session."""
+    frame = _intraday("30m", ["09:00", "10:00"], [5.0, 5.0])
+
+    result = filter_bist_session(frame)
+
+    assert len(result) == 1
+    assert result.iloc[0]["timestamp"].strftime("%H:%M") == "10:00"
