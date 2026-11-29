@@ -1,4 +1,7 @@
 # Yön Belgesi: Kişisel Karar Sistemi
+> **Yön güncellendi (2026-11-28, ölçüm sonrası):** sıra değişti — önce ölçüm
+> altyapısının hızlandırılması. Bkz. [`direction_after_measurement.md`](direction_after_measurement.md).
+>
 > **Hedef netleşti (2026-11-28):** [Goal — Personal Decision System](goal_personal_decision_system.md)
 > Tanı (teşhis) hedef değil, karar sisteminin **ilk basamağı**dır. Zaman ufku: 4h + 1g ana,
 > 1h + 2h kesinleştirme. Kararın minimal biçimi: yön + geçersizlik + zamanlama onayı.

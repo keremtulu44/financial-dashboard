@@ -7,6 +7,12 @@ sorusunun cevabıdır. Mevcut kodun ne olduğu değil, **ne ekleneceği** anlat�
 
 ---
 
+> **Güncelleme (2026-11-28, ölçüm sonrası):** karar motoru `HamDashboardDecisionEngine`
+> replay'inde **O(n²)** davranış ölçüldü (100 bar 2,8 s · 200 bar 12,6 s · 400 bar
+> 53,1 s; `t/n²` sabit). Bu planın Faz 1'i bugünkü motorla **44+ saat** sürer.
+> Sıra değişti: önce profil çıkarımı ve kareselliğin kaldırılması.
+> Bkz. [`direction_after_measurement.md`](direction_after_measurement.md).
+
 ## 1. Teşhis (ölçüldü)
 
 | Var | Ölçüm |
