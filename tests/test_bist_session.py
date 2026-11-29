@@ -136,3 +136,66 @@ def test_closed_date_is_excluded_without_changing_resample_math() -> None:
     result = resample_bist_5m(base, "1h", session=session)
 
     assert result.empty
+
+
+def test_filter_bist_session_keeps_daily_bars() -> None:
+    """A daily bar spans the session; comparing its clock to the intraday window
+    would drop the entire daily series without raising.
+
+    Measured on the imported archive before the fix: 503 daily bars -> 0 bars.
+    """
+    dates = pd.date_range("2026-08-17", periods=5, freq="1D", tz="Europe/Istanbul")
+    daily = pd.DataFrame(
+        {
+            "timestamp": dates,
+            "open": 100.0,
+            "high": 101.0,
+            "low": 99.0,
+            "close": 100.5,
+            "volume": 1_000_000.0,
+            "symbol": "TEST",
+            "timeframe": "1d",
+            "is_closed": True,
+            "is_complete": True,
+            "source": "test",
+        },
+    )
+
+    result = filter_bist_session(daily)
+
+    assert len(result) == 5
+    assert str(result.iloc[0]["timestamp"].strftime("%H:%M")) == "00:00"
+
+
+def test_filter_bist_session_still_drops_closed_dates_for_daily_bars() -> None:
+    dates = pd.date_range("2026-08-17", periods=5, freq="1D", tz="Europe/Istanbul")
+    daily = pd.DataFrame(
+        {
+            "timestamp": dates,
+            "open": 100.0,
+            "high": 101.0,
+            "low": 99.0,
+            "close": 100.5,
+            "volume": 1_000_000.0,
+            "symbol": "TEST",
+            "timeframe": "1d",
+            "is_closed": True,
+            "is_complete": True,
+            "source": "test",
+        },
+    )
+    session = BistEquitySession(closed_dates=frozenset({dates[1].date()}))
+
+    result = filter_bist_session(daily, session)
+
+    assert len(result) == 4
+    assert dates[1].date() not in set(result["timestamp"].dt.date)
+
+
+def test_filter_bist_session_intraday_unchanged_by_daily_rule() -> None:
+    """The daily exemption must not leak into intraday frames."""
+    raw = _canonical_5m("2026-08-19 09:50", 100)
+    result = filter_bist_session(raw)
+
+    assert len(result) == 96
+    assert str(result.iloc[0]["timestamp"].strftime("%H:%M")) == "10:00"

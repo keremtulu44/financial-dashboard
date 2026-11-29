@@ -60,6 +60,13 @@ def _localized_timestamp_series(frame: pd.DataFrame, timezone: str) -> pd.Series
     return ts.dt.tz_convert(timezone)
 
 
+#: Timeframes whose bars span the whole session rather than sitting inside it.
+#: A daily bar is stamped at midnight (or at the session open) and represents the
+#: entire day, so comparing its clock time against the intraday window would drop
+#: every one of them. Measured on the imported archive: 503 daily bars -> 0.
+SESSION_SPANNING_TIMEFRAMES = frozenset({"1d", "1w", "1mo"})
+
+
 def filter_bist_session(frame: pd.DataFrame, session: BistEquitySession | None = None) -> pd.DataFrame:
     session = session or BistEquitySession()
     if frame.empty:
@@ -70,6 +77,20 @@ def filter_bist_session(frame: pd.DataFrame, session: BistEquitySession | None =
 
     work = frame.copy()
     work["timestamp"] = _localized_timestamp_series(work, session.timezone)
+
+    # Session-spanning bars cannot be placed on the clock: only the trading date
+    # decides whether they belong to the frame. Dropping them here is silent data
+    # loss of the entire daily series, so they are handled before the clock test.
+    if "timeframe" in work.columns:
+        timeframes = set(work["timeframe"].dropna().astype(str))
+        spanning = timeframes <= SESSION_SPANNING_TIMEFRAMES and bool(timeframes)
+    else:
+        spanning = False
+
+    if spanning:
+        keep = [session.is_trading_date(session_date) for session_date in work["timestamp"].dt.date]
+        return work.loc[keep].sort_values("timestamp", kind="stable").reset_index(drop=True)
+
     dates = work["timestamp"].dt.date
     clock = work["timestamp"].dt.time
 
