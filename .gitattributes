@@ -1,0 +1,6 @@
+# Committed OHLCV archive: parquet is binary. Never diff merged textually,
+# never attempt a textual merge -- a silent line-level merge would corrupt bars.
+*.parquet binary -diff -merge -text
+
+# Sample data must stay byte-exact across checkouts.
+*.parquet eol=lf

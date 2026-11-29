@@ -15,6 +15,23 @@ storage/*
 .vscode/
 
 # local caches and ad-hoc exports must never be committed (root-anchored)
-/data/
+/data/*
+!/data/ohlcv/
 /.cache/
 /exports/
+
+# ---------------------------------------------------------------------------
+# Committed OHLCV archive (data/ohlcv/).
+#
+# The two rules above hide the data directory, and `*.parquet` on line 11 hides
+# every parquet file in the repo. Both are correct as defaults: ad-hoc exports
+# and local caches must never be committed. But the historical OHLCV archive is
+# the one dataset this project cannot regenerate -- if it is lost, every
+# evaluation result becomes unreproducible. So it is un-ignored explicitly,
+# by path, after the rules that would otherwise hide it.
+#
+# Keep this archive small and verified: run `python scripts/verify_ohlcv.py`
+# before committing. Anything over ~120 MB belongs outside the repository.
+# ---------------------------------------------------------------------------
+!/data/ohlcv/**/*.parquet
+!/data/ohlcv/*.parquet

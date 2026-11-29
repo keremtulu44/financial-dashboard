@@ -18,5 +18,10 @@ jobs:
         run: python -m pip install -e '.[dev,ui]'
       - name: Lint (F/E9 + bugbear)
         run: python -m ruff check src tests
+      - name: Verify committed OHLCV archive
+        # The archive in data/ohlcv/ is committed so the data cannot be lost.
+        # Corrupt data would be worse than missing data: it poisons every
+        # measurement while carrying the trust of a normal commit.
+        run: python scripts/verify_ohlcv.py --strict
       - name: Test
         run: python -m pytest
