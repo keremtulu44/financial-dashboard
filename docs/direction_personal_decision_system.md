@@ -115,6 +115,8 @@ Execution    → şimdi uygulanabilir mi?  (taze, nedensel, yapışkan değil)
 ## 4. Yol haritası
 
 Sıra önemlidir: üstteki madde tamamlanmadan alttakine geçmek borç üretir.
+> **Not:** Aşama 4.5, Aşama 5'ten önce gelir — ölçüm olmadan kural sadeleştirmesi
+yön körülüğüdür.
 
 ### Aşama 0 — Hattı netleştir (karar bekliyor)
 
@@ -148,6 +150,19 @@ Sıra önemlidir: üstteki madde tamamlanmadan alttakine geçmek borç üretir.
 - Sekiz domain verisi korunur, ama **tek ekranda tek karar**: tez / invalidation / kanıt yaşı.
 - Yeni domain eklemek yasak (Aşama 0–3 bitene kadar).
 - **Çıkış kriteri:** Bölüm 1.1'deki cümle tek ekranda karşılanıyor.
+
+### Aşama 4.5 — Değerlendirme döngüsü ([plan: `docs/evaluation_system_plan.md`](evaluation_system_plan.md))
+
+**Neden buraya eklendi:** Aşama 0–5 disiplini (otorite, durum politikası, tablolar)
+sistemi *tutarlı* yaptı ama *doğrulanmış* yapmadı. Ölçüm: ileri bakış, gerçekleşme,
+kalibrasyon — hiçbiri kodda yok. Sistem ne dediğini biliyor; **haklı olup olmadığını
+bilmiyor.**
+
+Bu, kişisel karar sistemi kimliği için eksik parça: karar veren ama sonucunu
+öğrenmeyen bir cihaz, zamanla kendine olan güveni keyfîleşir.
+
+**Kapsam:** yeni `eval/` paketi, tek geçişli nedensel akış (as_of başına replay
+değil — ölçüldü: O(n²), 480 barda 187 s). Mevcut domainlere dokunulmaz.
 
 ### Aşama 5 — Kural tablolarına geçiş ([ilk adım: `authority_map.md` §7](authority_map.md))
 
