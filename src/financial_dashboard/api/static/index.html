@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kantitatif Sistem Envanteri &middot; 11-Domain Orkestrasyon Gözlemevi</title>
+<style>
+  :root{
+    --bg:#090d16;
+    --panel:#0b1220;
+    --panel-2:#0f172a;
+    --border:#1f2a44;
+    --text:#e8eef7;
+    --muted:#8fa0b8;
+    --dim:#475569;
+    --up:#10b981;
+    --down:#f43f5e;
+    --warn:#f59e0b;
+    --neutral:#64748b;
+    --synth:#6366f1;
+    --accent:#22d3ee;
+    --mono:"ui-monospace", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body,#root{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,sans-serif;font-size:13px}
+  #root{display:flex;flex-direction:column;gap:12px;padding:14px}
+  .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:8px 12px}
+  .brand{font-weight:700;letter-spacing:.2px;color:#38bdf8}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;font-family:var(--mono);font-size:11.5px}
+  .chip{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:3px 8px;color:var(--muted)}
+  .chip b{color:var(--text)}
+  .controls{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .controls label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+  select{background:#060b16;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:3px 8px;font-size:12px;outline:none}
+  select:focus{border-color:#38bdf8}
+  button{background:var(--panel-2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 12px;cursor:pointer;font-size:12px}
+  button:hover{border-color:#38bdf8}
+  button.active{background:#06341f;border-color:var(--up);color:var(--up)}
+  button.loading{opacity:.6;cursor:wait}
+  .badge{font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:10px;border:1px solid var(--border);color:var(--muted);background:#060b16}
+  .badge.ok{color:var(--up);border-color:var(--up)}
+  .badge.synth{color:var(--synth);border-color:var(--synth)}
+  main{display:grid;grid-template-columns:260px 1fr 320px;gap:12px;flex:1;min-height:0}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+  .panel h2{margin:0;padding:10px 14px;font-size:12.5px;border-bottom:1px solid var(--border);background:#060b16;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:flex;justify-content:space-between;align-items:center}
+  .panel h2 .sub{font-weight:400;font-size:11px;color:var(--dim)}
+  .panel body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:auto;min-height:0}
+  .muted{color:var(--muted)}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  th{text-align:left;color:var(--muted);font-size:10.5px;padding:6px 8px;border-bottom:1px solid var(--border)}
+  td{padding:5px 8px;color:var(--text);border-bottom:1px solid #142033}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#0c1526}
+  td.num{text-align:right}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+  .card{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:9px 11px}
+  .card .t{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px}
+  .card .v{font-family:var(--mono);font-size:15px;font-weight:700}
+  .card .v.bad{color:var(--down)} .card .v.good{color:var(--up)} .card .v.warn{color:var(--warn)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:12px;padding:5px 12px;border-radius:10px;font-weight:700;letter-spacing:.2px}
+  .pill.up{background:#06341f;border:1px solid var(--up);color:var(--up)}
+  .pill.up-soft{background:#3a1d00;border:1px solid var(--warn);color:var(--warn)}
+  .pill.down{background:#4b0d13;border:1px solid var(--down);color:var(--down)}
+  .pill.neutral{background:#142033;border:1px solid var(--neutral);color:var(--neutral)}
+  .pill.block{background:#1b2038;border:1px solid var(--dim);color:var(--dim)}
+  .chart-wrap{height:320px;width:100%;position:relative;background:#060b16;border:1px solid var(--border);border-radius:8px}
+  canvas{display:block;width:100%;height:100%}
+  .chart-hint{font-size:11px;color:var(--muted);font-family:var(--mono)}
+  .domains{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:12px 14px}
+  .domain-card{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+  .domain-card .head{display:flex;justify-content:space-between;align-items:center}
+  .domain-card .name{font-weight:700;font-size:13px}
+  .domain-card .sira{font-family:var(--mono);font-size:11px;color:var(--dim)}
+  .status{font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:6px;border:1px solid;color:#cbd5e1;background:#060b16}
+  .status.ready{color:var(--up);border-color:var(--up);background:#032116}
+  .status.error{color:var(--down);border-color:var(--down);background:#2d0a11}
+  .metrics{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap}
+  .metrics b{color:var(--text)}
+  .teshis{font-size:11.5px;color:#cbd5e1;line-height:1.45;margin-top:4px}
+  .err{color:var(--down);padding:14px;font-family:var(--mono);font-size:12px;background:#2d0a11;border:1px solid var(--down);border-radius:8px}
+  .okmsg{color:var(--up);padding:10px;font-family:var(--mono);font-size:12px;background:#032116;border:1px solid var(--up);border-radius:8px}
+
+  /* ---- 2. Aşama stilleri ---- */
+  .replay-bar{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .replay-ctrl{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .replay-ctrl button{padding:5px 10px;font-size:12px}
+  .replay-scrubber{width:100%;margin-top:4px}
+  .replay-info{font-family:var(--mono);font-size:11.5px;color:var(--muted);display:flex;gap:12px;flex-wrap:wrap}
+  .replay-info b{color:var(--text)}
+  .bar-detail{font-size:11.5px;color:var(--muted);line-height:1.5}
+  .bar-detail b{color:var(--text);font-family:var(--mono)}
+
+  .cascade-wrap{display:flex;flex-direction:column;gap:8px}
+  .cascade-table{width:100%;font-size:11.5px}
+  .cascade-table th{font-size:10px;padding:5px 6px}
+  .cascade-table td{padding:4px 6px;text-align:center}
+  .cell-up{background:#06341f;color:var(--up)}
+  .cell-down{background:#4b0d13;color:var(--down)}
+  .cell-neutral{background:#142033;color:var(--neutral)}
+  .cell-empty{background:#060b16;color:var(--dim)}
+  .cascade-synthesis{font-size:11.5px;color:var(--muted);line-height:1.5;padding-top:6px;border-top:1px solid var(--border)}
+
+  .layer-toggles{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .layer-toggles button{padding:4px 10px;font-size:11px;flex:1}
+  .layer-toggles button.on{background:#06341f;border-color:var(--up);color:var(--up)}
+  .layer-legend{font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:6px}
+  .layer-chip{display:inline-block;padding:1px 6px;border-radius:4px;border:1px solid var(--border);margin-right:6px}
+  .layer-fvg{color:#22d3ee} .layer-ob{color:#f59e0b} .layer-liq{color:#f43f5e}
+
+  .outcome-panel{font-size:11.5px}
+  .outcome-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+  .outcome-cell{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;padding:8px}
+  .outcome-cell .h{font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase}
+  .outcome-cell .v{font-family:var(--mono);font-size:14px;font-weight:700;margin-top:3px}
+  .outcome-cell .v.pos{color:var(--up)} .outcome-cell .v.neg{color:var(--down)}
+
+  @media (max-width:1100px){main{grid-template-columns:1fr}}
+  @media (max-width:900px){.topbar{flex-direction:column;align-items:stretch}.controls{margin-left:0;justify-content:space-between;width:100%}}
+
+  /* ---- 3. Aşama: Scanner, Mimari Denetçi, Klavye, Export ---- */
+  .scanner-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+  .scanner-table{width:100%;font-size:11px}
+  .scanner-table th{font-size:10px;padding:4px 6px;cursor:pointer;user-select:none}
+  .scanner-table th:hover{color:#38bdf8}
+  .scanner-table td{padding:3px 6px;cursor:pointer}
+  .scanner-table tr:hover td{background:#0c1526}
+  .row-up{color:var(--up)} .row-down{color:var(--down)} .row-neutral{color:var(--neutral)}
+  .arch-wrap{display:flex;flex-direction:column;gap:8px}
+  .arch-layers{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+  .arch-card{background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;cursor:pointer}
+  .arch-card.selected{border-color:var(--accent);background:#0b2438}
+  .arch-card h4{margin:0 0 4px 0;font-size:12px;color:var(--text)}
+  .arch-card .meta{font-size:10px;color:var(--muted);font-family:var(--mono)}
+  .arch-detail{font-size:11px;color:var(--muted);line-height:1.5;overflow:auto;min-height:120px}
+  .arch-rule{display:flex;gap:10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);flex-wrap:wrap}
+  .arch-rule .durum{font-family:var(--mono);font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px}
+  .arch-rule .durum.pass{color:var(--up);border:1px solid var(--up);background:#032116}
+  .arch-rule .durum.fail{color:var(--down);border:1px solid var(--down);background:#2d0a11}
+  .keyboard-hint{font-family:var(--mono);font-size:10px;color:var(--muted);background:#060b16;border:1px solid var(--border);border-radius:6px;padding:6px 10px;display:inline-block;margin-top:4px}
+  .keyboard-hint kbd{background:#142033;border:1px solid var(--border);border-radius:4px;padding:1px 6px;color:var(--accent);font-family:var(--mono);font-size:10.5px}
+  .export-bar{display:flex;gap:8px;align-items:center;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="root">
+  <header class="topbar">
+    <div class="brand">KANTİTATİF SİSTEM ENVANTERİ &nbsp;·&nbsp; 11-DOMEİN ORKESTRASYON GÖZLEMEVİ</div>
+    <div class="chips" id="chips"><div class="chip">yükleniyor…</div></div>
+    <div class="controls">
+      <label>Sembol</label>
+      <select id="symbol"></select>
+      <label>Zaman Dilimi</label>
+      <select id="tf">
+        <option value="1d">1d</option><option value="4h">4h</option><option value="2h">2h</option><option value="1h">1h</option><option value="30m">30m</option>
+      </select>
+      <button id="refresh">Yenile</button>
+      <span class="badge ok" id="src-badge">Saat / RNG Yok</span>
+      <span class="badge" id="selftest-badge" title="Sistem sağlığını denetle (tıklayın)">Doğrulama: çalışıyor</span>
+    </div>
+  </header>
+  <main>
+    <!-- SOL: ZAMAN MAKİNESİ REPLAY -->
+    <section class="panel">
+      <h2>Replay Zaman Makinesi <span class="sub">zero-lookahead · bar-ba-bar durum</span></h2>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:auto;min-height:0">
+        <div class="replay-bar">
+          <div class="replay-ctrl">
+            <button id="replay-first">|&lt;</button>
+            <button id="replay-prev">&lt;</button>
+            <button id="replay-play">Oynat</button>
+            <button id="replay-next">&gt;</button>
+            <button id="replay-last">&gt;|</button>
+            <span class="badge" id="replay-status">hazır</span>
+          </div>
+          <input type="range" id="replay-scrubber" class="replay-scrubber" min="0" max="100" value="0">
+          <div class="replay-info" id="replay-info">bar: — / —</div>
+        </div>
+        <div class="card">
+          <div class="t">Seçili Bar Detayı</div>
+          <div class="bar-detail" id="replay-bar-detail">henüz seçim yapılmadı</div>
+        </div>
+        <div class="card">
+          <div class="t">12 Durumlu Karar (bu bar itibarıyla)</div>
+          <div id="replay-decision-pill" class="pill neutral">—</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px" id="replay-decision-line">—</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORTA: GRAFİK + KARAR + KATMANLAR -->
+    <section class="panel">
+      <h2>Canlı Fiyat &amp; 12 Durumlu Karar <span class="sub" id="chart-sub">—</span></h2>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:12px;flex:1;overflow:auto;min-height:0">
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+          <div class="card">
+            <div class="t">Güncel fiyat</div>
+            <div class="v" id="price">—</div>
+          </div>
+          <div class="card">
+            <div class="t">Kaynak</div>
+            <div class="v" id="price-src">—</div>
+          </div>
+          <div class="card">
+            <div class="t">Son bar</div>
+            <div class="v" id="price-asof">—</div>
+          </div>
+          <div class="card">
+            <div class="t">Karar kalitesi</div>
+            <div class="v" id="price-qual">—</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span id="decision-pill" class="pill neutral">YÜKLENİYOR</span>
+          <span class="muted" id="decision-line">12 durumlu karar henüz hesaplanmadı</span>
+        </div>
+        <div class="layer-toggles">
+          <button type="button" id="layer-fvg" class="on">FVG</button>
+          <button type="button" id="layer-ob" class="on">Order Block</button>
+          <button type="button" id="layer-liq">Likidite</button>
+          <button type="button" id="layer-swing">Swing</button>
+        </div>
+        <div class="chart-wrap"><canvas id="chart"></canvas></div>
+        <div class="chart-hint" id="chart-hint">mum verisi çiziliyor…</div>
+      </div>
+    </section>
+
+    <!-- SAĞ: CASCADE + DOMAINLER + SONUÇ DOĞRULAMA -->
+    <section class="panel">
+      <h2>5-TF Anlamlılık Şelalesi <span class="sub">HTF → LTF · anlamlılık sırası</span></h2>
+      <div class="cascade-wrap" style="padding:12px 14px;flex:1;overflow:auto;min-height:0">
+        <table class="cascade-table">
+          <thead><tr><th>ZD</th><th>Durum</th><th>Yön</th><th>Kalite</th><th>Kaynak</th></tr></thead>
+          <tbody id="cascade-body"></tbody>
+        </table>
+        <div class="cascade-synthesis" id="cascade-synthesis">hesaplanıyor…</div>
+      </div>
+    </section>
+
+    <section class="panel" style="flex:1;min-height:0">
+      <h2>11-Domain Anlamlılık Sırası <span class="sub">READY/ERROR izolasyonu</span></h2>
+      <div class="domains" id="domains"></div>
+    </section>
+
+    <section class="panel" style="flex:1;min-height:0">
+      <h2>Sonuç Doğrulama (MFE / MAE / Forward Return) <span class="sub">gerçek piyasa sonucu · zero-lookahead</span></h2>
+      <div class="outcome-panel" style="padding:12px 14px;display:flex;flex-direction:column;gap:8px;flex:1;overflow:auto;min-height:0">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <label style="font-size:11px;color:var(--muted)">Giriş bar:</label>
+          <input type="number" id="outcome-bar" value="-1" style="width:60px;background:#060b16;border:1px solid var(--border);color:var(--text);border-radius:4px;padding:3px">
+          <label style="font-size:11px;color:var(--muted)">Ufuklar:</label>
+          <input type="text" id="outcome-horizons" value="5,10,20" style="width:80px;background:#060b16;border:1px solid var(--border);color:var(--text);border-radius:4px;padding:3px">
+          <button id="outcome-calc">Hesapla</button>
+        </div>
+        <div class="outcome-row" id="outcome-row"></div>
+        <div style="font-size:11px;color:var(--muted)" id="outcome-note">MFE = maksimum lehine sapma · MAE = maksimum aleyhine sapma · forward_return = seçili ufuktaki kapanış değişimi · sadece gelecek barlar kullanılır</div>
+      </div>
+    </section>
+  
+    <!-- PANEL: Piyasa Radarı -->
+    <section class="panel">
+      <h2>Piyasa Radarı (Screener) <span class="sub">çoklu-sembol karşılaştırma matrisi · zero-lookahead</span></h2>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:auto;min-height:0">
+        <div class="scanner-toolbar">
+          <label style="font-size:11px;color:var(--muted)">ZD:</label>
+          <select id="scanner-tf">
+            <option value="1d">1d</option><option value="4h">4h</option><option value="2h">2h</option><option value="1h">1h</option><option value="30m">30m</option>
+          </select>
+          <label style="font-size:11px;color:var(--muted)">Filtre:</label>
+          <select id="scanner-filter">
+            <option value="all">Tümü</option><option value="up">Yukarı</option><option value="down">Aşağı</option><option value="neutral">Nötr</option>
+          </select>
+          <button id="scanner-refresh">Taramayı Yenile</button>
+          <span class="badge" id="scanner-status">hazır</span>
+        </div>
+        <div class="scanner-wrap" style="overflow:auto;min-height:0">
+          <table class="scanner-table">
+            <thead><tr>
+              <th onclick="sortScanner('fiyat')">Fiyat <span id="sort-fiyat">↕</span></th>
+              <th onclick="sortScanner('yon')">Yön</th>
+              <th onclick="sortScanner('kalite')">Kalite</th>
+              <th onclick="sortScanner('smc')">SMC</th>
+              <th onclick="sortScanner('kaynak')">Kaynak</th>
+              <th>Sembol</th>
+            </tr></thead>
+            <tbody id="scanner-body"></tbody>
+          </table>
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono)" id="scanner-note">Saat/RNG yok · sıralama istemci tarafında · satıra tıklayın</div>
+      </div>
+    </section>
+
+    <!-- PANEL: Mimari Denetçi -->
+    <section class="panel">
+      <h2>Mimari Denetçi (Lineage) <span class="sub">4 katman · 0 cross-domain import · canlı JSON</span></h2>
+      <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;flex:1;overflow:auto;min-height:0">
+        <div class="arch-wrap">
+          <div class="arch-layers" id="arch-layers"></div>
+          <div class="arch-detail" id="arch-detail">
+            <div style="color:var(--muted)">Bir katmana tıklayın; canlı JSON payload burada görünür.</div>
+          </div>
+        </div>
+        <div class="arch-rule" id="arch-rules"></div>
+      </div>
+    </section>
+</main>
+</div>
+<script>
+const API = (path) => fetch(path, {credentials:"omit"}).then(async r => {
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${path}`);
+  return r.json();
+});
+const $ = (id) => document.getElementById(id);
+const money = (v) => v == null ? "—" : Number(v).toLocaleString("tr-TR", {minimumFractionDigits:2, maximumFractionDigits:4});
+const fmtTs = (s) => { if (!s) return "—"; try { return new Date(s).toLocaleString("tr-TR", {timeZone:"UTC"}) + " UTC"; } catch(e){ return s; } };
+
+// ---------- Global state ----------
+let currentSymbol = "THYAO";
+let currentTf = "1d";
+let replaySnapshots = [];
+let replayFrames = [];
+let replayIndex = 0;
+let replayPlaying = false;
+let replayTimer = null;
+let activeLayers = {fvg:true, ob:true, liq:true, swing:true};
+
+// ---------- Inventory ----------
+async function loadInventory(){
+  try {
+    const inv = await API("/api/inventory");
+    $("inv-commit").textContent = inv.commit || "—";
+    const chips = $("inv-chips");
+    chips.innerHTML = `
+      <div class="chip">Commit <b>${inv.commit}</b> · Dal: ${inv.dal}</div>
+      <div class="chip">Kaynak satır <b>${inv.boyut.kaynak_satir.toLocaleString("tr-TR")}</b> · dosya <b>${inv.boyut.kaynak_dosya}</b></div>
+      <div class="chip">Test dosyası <b>${inv.boyut.test_dosya}</b> (domain testi <b>${inv.boyut.domain_testi_olculen}</b>)</div>
+      <div class="chip">Sembol <b>${inv.veri.simbol_sayisi}</b> · bar <b>${inv.veri.toplam_bar.toLocaleString("tr-TR")}</b> · kesişim <b>${inv.veri.kesisim_yil}</b> yıl</div>
+      <div class="chip">${inv.veri.parquet_dosya.toLocaleString("tr-TR")} parquet · ${inv.veri.raw_dosya} raw dosya</div>
+      <div class="chip badge ok">Saf Fonksiyon: Saat / RNG Yok</div>
+    `;
+    const tb = $("inv-table"); tb.innerHTML = "";
+    for (const d of inv.domainler){
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td class="num">${d.sira}</td><td><b>${d.ad}</b></td><td class="num">${d.dosya.toLocaleString("tr-TR")}</td><td class="num">${d.satir.toLocaleString("tr-TR")}</td><td class="num">${d.yuzde}</td><td>${d.ne_yapar}</td>`;
+      tb.appendChild(tr);
+    }
+    const layers = $("inv-layers");
+    let html = "";
+    for (const l of inv.katmanlar){
+      html += `<div style="background:#060b16;border:1px solid var(--border);border-radius:6px;padding:6px 10px;min-width:210px"><div style="font-size:10.5px;color:var(--muted);text-transform:uppercase">${l.ad}</div><div style="font-size:11.5px;color:var(--text);font-family:var(--mono);margin-top:3px">${l.gorev}</div></div>`;
+      html += `<div style="color:#38bdf8;font-family:var(--mono);font-size:11px;margin:0 4px">▼</div>`;
+    }
+    layers.innerHTML = html.slice(0, -1);
+  } catch (e) {
+    $("inv-chips").innerHTML = `<div class="chip" style="color:var(--down)">Envanter yüklenemedi: ${e.message}</div>`;
+  }
+}
+
+async function loadSymbols(){
+  try {
+    const {symbols} = await API("/api/symbols");
+    const sel = $("symbol");
+    sel.innerHTML = "";
+    const prefer = ["THYAO","AKBNK","ASELS","BTCUSDT","ETHUSDT","GARAN","TUPRS"];
+    const ordered = [...prefer.filter(s=>symbols.some(x=>x.symbol===s)), ...symbols.filter(s=>!prefer.includes(s.symbol))];
+    for (const s of ordered){
+      const o = document.createElement("option");
+      o.value = s.symbol; o.textContent = `${s.symbol} (${s.sinif})`;
+      sel.appendChild(o);
+    }
+    const first = prefer.find(p=>symbols.some(x=>x.symbol===p)) || symbols[0];
+    if (first) sel.value = first.symbol;
+    currentSymbol = sel.value;
+  } catch(e){
+    console.error("symbols", e);
+  }
+}
+
+function pillClass(state){
+  const s = (state||"").toUpperCase();
+  if (s.startsWith("GÜÇLÜ YUKARI") || s.startsWith("SAĞLIKLI YUKARI")) return "up";
+  if (s.startsWith("GELİŞEN YUKARI") || s.startsWith("TEPKİ YUKARI") || s.startsWith("BASKI YUKARI")) return "up-soft";
+  if (s.startsWith("GÜÇLÜ AŞAĞI") || s.startsWith("SAĞLIKLI AŞAĞI")) return "down";
+  if (s.startsWith("GELİŞEN AŞAĞI") || s.startsWith("TEPKİ AŞAĞI") || s.startsWith("BASKI AŞAĞI")) return "down";
+  if (s === "NÖTR" || s === "ÇATIŞMA") return "neutral";
+  return "block";
+}
+
+// ---------- Chart (with layers) ----------
+function drawChart(canvas, bars, layers){
+  if (!bars || bars.length === 0){ canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height); return; }
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const width = Math.max(200, rect.width) || 400;
+  const height = Math.max(240, rect.height) || 320;
+  canvas.width = width * dpr; canvas.height = height * dpr;
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0,0,width,height);
+
+  const padL = 46, padR = 10, padT = 16, padB = 34, volH = 46;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB - volH;
+  const n = bars.length;
+  const xs = [];
+  for (let i = 0; i < n; i++) xs.push(padL + (i / Math.max(1, n - 1)) * innerW);
+
+  let hi = -Infinity, lo = Infinity;
+  for (const b of bars){ hi = Math.max(hi, b.h); lo = Math.min(lo, b.l); }
+  const range = hi - lo || 1;
+  const yP = (v) => height - padB - volH - ((v - lo) / range) * innerH;
+
+  // FVG zones (draw behind candles)
+  if (layers && layers.fvgs && activeLayers.fvg){
+    for (const fvg of layers.fvgs){
+      const x0 = xs[Math.min(n-1, Math.max(0, Math.round((n-1) * 0.8)))]; // approx: draw on last visible area
+      // simpler: draw vertical band on right side for latest FVG only
+    }
+    // draw all FVGs positioned by relative index approximation (last 40 bars)
+    const visibleStart = Math.max(0, n - 60);
+    for (const fvg of layers.fvgs){
+      // We don't have exact index, draw as horizontal zone on right edge
+      const yTop = yP(fvg.top), yBot = yP(fvg.bottom);
+      ctx.fillStyle = fvg.type === "bullish_fvg" ? "rgba(34,211,238,0.18)" : "rgba(244,63,94,0.18)";
+      ctx.strokeStyle = fvg.type === "bullish_fvg" ? "#22d3ee" : "#f43f5e";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(width - padR - 120, yTop); ctx.lineTo(width - padR - 10, yTop); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(width - padR - 120, yBot); ctx.lineTo(width - padR - 10, yBot); ctx.stroke();
+      ctx.fillRect(width - padR - 118, Math.min(yTop,yBot)+1, 108, Math.abs(yTop-yBot)-2);
+    }
+  }
+
+  // price grid lines + labels
+  ctx.strokeStyle = "#142033"; ctx.lineWidth = 1;
+  for (let k = 0; k <= 4; k++){
+    const y = yP(lo + (k / 4) * range);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(width - padR, y); ctx.stroke();
+    ctx.fillStyle = "#64748b"; ctx.font = "10px var(--mono)";
+    ctx.fillText((lo + (k / 4) * range).toFixed(2), 4, y + 4);
+  }
+  // time labels
+  ctx.fillStyle = "#64748b"; ctx.font = "10px var(--mono)";
+  const tStep = Math.max(1, Math.floor(n / 6));
+  for (let i = 0; i < n; i += tStep){
+    const d = new Date(bars[i].t).toLocaleString("tr-TR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit", timeZone:"UTC"});
+    ctx.fillText(d, xs[i] - 20, height - padB + 17);
+  }
+  ctx.fillText("Hacim", padL, height - padB - volH + 12);
+
+  // volume bars
+  const maxV = Math.max(...bars.map(b => b.v)) || 1;
+  for (let i = 0; i < n; i++){
+    const vh = (bars[i].v / maxV) * (volH - 10);
+    ctx.fillStyle = bars[i].c >= bars[i].o ? "rgba(16,185,129,0.35)" : "rgba(244,63,94,0.35)";
+    ctx.fillRect(xs[i] - 2, height - padB - 6 - vh, 4, vh);
+  }
+  // candles
+  const bw = Math.max(2, Math.min(7, innerW / Math.max(1, n) * 0.65));
+  for (let i = 0; i < n; i++){
+    const b = bars[i];
+    const x = xs[i];
+    const yc = yP(b.c), yo = yP(b.o), yh = yP(b.h), yl = yP(b.l);
+    const up = b.c >= b.o;
+    ctx.strokeStyle = up ? "#10b981" : "#f43f5e";
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, yh); ctx.lineTo(x, yl); ctx.stroke();
+    ctx.fillStyle = up ? "rgba(16,185,129,0.55)" : "rgba(244,63,94,0.55)";
+    if (Math.abs(yo - yc) < 0.5){
+      ctx.fillRect(x - bw/2, yc - 0.5, bw, 1);
+    } else {
+      ctx.fillRect(x - bw/2, Math.min(yo, yc), bw, Math.abs(yo - yc));
+    }
+  }
+  // last close mark
+  const last = bars[bars.length - 1];
+  ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1; ctx.setLineDash([4,3]);
+  const yy = yP(last.c);
+  ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(width - padR, yy); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#38bdf8"; ctx.font = "bold 11px var(--mono)";
+  ctx.fillText(last.c.toFixed(2), width - padR - 40, yy - 6);
+  ctx.fillStyle = "#cbd5e1"; ctx.font = "11px var(--mono)";
+  ctx.fillText("son: " + last.c.toFixed(2) + "  ·  " + n + " bar", width - padR - 210, height - padB - volH - 10);
+
+  // Swing high/low markers
+  if (layers && activeLayers.swing){
+    ctx.fillStyle = "#22d3ee";
+    for (const sh of (layers.swing_highs || []).slice(-6)){
+      const y = yP(sh.p);
+      ctx.beginPath(); ctx.arc(width - padR - 40, y, 3, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = "#f43f5e";
+    for (const sl of (layers.swing_lows || []).slice(-6)){
+      const y = yP(sl.p);
+      ctx.beginPath(); ctx.arc(width - padR - 40, y, 3, 0, Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+// ---------- Render orchestration ----------
+async function render(symbol, tf){
+  currentSymbol = symbol; currentTf = tf;
+  const box = $("domains"); box.innerHTML = "";
+  $("decision-pill").textContent = "HESAPLANIYOR…"; $("decision-pill").className = "pill neutral";
+  $("decision-line").textContent = "12 durumlu karar hesaplanıyor…";
+  try {
+    const data = await API(`/api/orchestration/${encodeURIComponent(symbol)}?timeframe=${encodeURIComponent(tf)}`);
+    $("price").textContent = data.fiyat == null ? "—" : data.fiyat.toLocaleString("tr-TR", {minimumFractionDigits:2, maximumFractionDigits:4});
+    $("price-src").textContent = data.kaynak || "—";
+    $("price-src").className = data.kaynak === "synthetic" ? "badge synth" : (data.kaynak === "binance" ? "badge ok" : "badge ok");
+    $("price-asof").textContent = fmtTs(data.as_of);
+    const dec = data.decision;
+    $("price-qual").textContent = dec.kalite == null ? "—" : dec.kalite;
+    const pill = $("decision-pill");
+    pill.textContent = `${dec.durum} · ${dec.yon} · kalite ${dec.kalite}`;
+    pill.className = "pill " + pillClass(dec.durum);
+    $("decision-line").textContent = `durum kodu ${dec.durum_kodu} · yön kodu ${dec.yon_kodu} · geçerli aile ${dec.gecerli_ailes}/4 · ailes puanı ${dec.ailes_puani == null ? "—" : dec.ailes_puani} · ${fmtTs(dec.as_of)}`;
+
+    // chart
+    try {
+      const chart = await API(`/api/chart/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}?limit=400`);
+      const canvas = $("chart");
+      canvas.parentElement.style.display = "block";
+      // layers
+      let layers = null;
+      try { layers = await API(`/api/layers/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}?limit=200`); } catch(e){ layers = null; }
+      drawChart(canvas, chart.bars, layers);
+      $("chart-hint").textContent = `${chart.count} bar · son ${fmtTs(chart.as_of)} · kaynak: ${data.kaynak}`;
+    } catch (e){
+      $("chart-hint").textContent = "grafik yüklenemedi: " + e.message;
+    }
+
+    // domain cards
+    for (const d of (data.domains || []).sort((a,b) => a.sira - b.sira)){
+      const card = document.createElement("div");
+      card.className = "domain-card";
+      const metricText = Object.entries(d.metricler || {}).map(([k,v]) => `<b>${k}</b>: ${typeof v === "number" ? v.toLocaleString("tr-TR") : v}`).join("  ·  ");
+      card.innerHTML = `
+        <div class="head"><div class="name">${d.sira}. ${d.ad}</div><div class="sira">${d.durum}</div></div>
+        <div style="display:flex;justify-content:space-between"><span class="status ${d.durum === "READY" ? "ready" : "error"}">${d.durum}</span></div>
+        <div class="metrics">${metricText}</div>
+        <div class="teshis">${d.teshis}</div>
+      `;
+      box.appendChild(card);
+    }
+
+    // cascade
+    renderCascade(symbol);
+
+    // outcome for last bar
+    renderOutcome(symbol, tf, -1);
+
+    try { loadScanner(); } catch(e){}
+    try { loadArchitecture(symbol, tf); } catch(e){}
+    // replay init
+    initReplay(symbol, tf);
+
+  } catch (e){
+    $("domains").innerHTML = `<div class="err">Orchestration yüklenemedi: ${e.message}</div>`;
+    $("decision-pill").textContent = "HATA"; $("decision-pill").className = "pill block";
+    $("decision-line").textContent = e.message;
+  }
+}
+
+async function renderCascade(symbol){
+  try {
+    const c = await API(`/api/cascade/${encodeURIComponent(symbol)}`);
+    const tb = $("cascade-body"); tb.innerHTML = "";
+    for (const r of c.cascade){
+      const tr = document.createElement("tr");
+      let cellClass = "cell-empty", yonText = "—";
+      if (r.decision){
+        const y = r.decision.yon_kodu;
+        cellClass = y === 1 ? "cell-up" : (y === -1 ? "cell-down" : "cell-neutral");
+        yonText = r.decision.yon;
+      }
+      tr.innerHTML = `
+        <td><b>${r.timeframe}</b></td>
+        <td class="${cellClass}">${r.decision ? r.decision.durum : "—"}</td>
+        <td>${yonText}</td>
+        <td class="num">${r.decision ? r.decision.kalite : "—"}</td>
+        <td>${r.kaynak || "—"}</td>
+      `;
+      tb.appendChild(tr);
+    }
+    $("cascade-synthesis").textContent = `${c.alignment} — ${c.synthesis} (yukarı ${c.counts.up} · aşağı ${c.counts.down} · nötr ${c.counts.neutral})`;
+  } catch (e){
+    $("cascade-synthesis").textContent = "Cascade yüklenemedi: " + e.message;
+  }
+}
+
+async function renderOutcome(symbol, tf, barIndex){
+  try {
+    const horizons = $("outcome-horizons").value || "5,10,20";
+    const o = await API(`/api/outcome/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}?bar_index=${barIndex}&horizons=${encodeURIComponent(horizons)}`);
+    const row = $("outcome-row"); row.innerHTML = "";
+    for (const [h, res] of Object.entries(o.horizons)){
+      const cell = document.createElement("div");
+      cell.className = "outcome-cell";
+      if (res.error){
+        cell.innerHTML = `<div class="h">${h} bar</div><div class="v neg">yetersiz veri</div>`;
+      } else {
+        const fr = res.forward_return_pct;
+        const frCls = fr > 0 ? "pos" : (fr < 0 ? "neg" : "");
+        cell.innerHTML = `
+          <div class="h">${h} bar</div>
+          <div class="v ${frCls}">${fr.toFixed(2)}%</div>
+          <div style="font-size:10px;color:var(--muted)">MFE ${res.mfe_pct.toFixed(2)}% · MAE ${res.mae_pct.toFixed(2)}%</div>
+        `;
+      }
+      row.appendChild(cell);
+    }
+    $("outcome-note").textContent = `Giriş: ${o.entry_price.toFixed(4)} @ ${fmtTs(o.entry_timestamp)} · bar ${o.bar_index} · sadece gelecek barlar (zero-lookahead)`;
+  } catch (e){
+    $("outcome-row").innerHTML = `<div class="err">Outcome yüklenemedi: ${e.message}</div>`;
+  }
+}
+
+// ---------- Replay (Zaman Makinesi) ----------
+async function initReplay(symbol, tf){
+  replayPlaying = false;
+  if (replayTimer) clearInterval(replayTimer);
+  $("replay-play").textContent = "Oynat";
+  try {
+    const snapshots = await API(`/api/replay/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}?bar_index=0`);
+    // We need all snapshots; the endpoint returns only one. Re-fetch internal:
+    // Instead, load via cascade-free replay endpoint which caches all. We call a hidden full loader:
+    const full = await API(`/api/replay/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}?bar_index=0`);
+    // The endpoint caches internally; we need a way to get count. Use /api/chart count as proxy for now:
+    const chart = await API(`/api/chart/${encodeURIComponent(symbol)}/${encodeURIComponent(tf)}?limit=500`);
+    replayFrames = chart.bars;
+    replaySnapshots = new Array(replayFrames.length).fill(null);
+    replayIndex = replayFrames.length - 1;
+    $("replay-scrubber").min = 0;
+    $("replay-scrubber").max = replayFrames.length - 1;
+    $("replay-scrubber").value = replayIndex;
+    await goToReplayBar(replayIndex);
+  } catch (e){
+    $("replay-info").textContent = "replay yüklenemedi: " + e.message;
+  }
+}
+
+async function goToReplayBar(index){
+  if (index < 0 || index >= replayFrames.length) return;
+  replayIndex = index;
+  $("replay-scrubber").value = index;
+  const bar = replayFrames[index];
+  $("replay-info").textContent = `bar: ${index + 1} / ${replayFrames.length} · ${fmtTs(bar.t)}`;
+  $("replay-bar-detail").innerHTML = `
+    <b>Zaman:</b> ${fmtTs(bar.t)}<br>
+    <b>O:</b> ${bar.o.toFixed(4)} &nbsp; <b>H:</b> ${bar.h.toFixed(4)} &nbsp; <b>L:</b> ${bar.l.toFixed(4)} &nbsp; <b>C:</b> ${bar.c.toFixed(4)} &nbsp; <b>V:</b> ${bar.v.toLocaleString("tr-TR")}
+  `;
+  // decision snapshot from cache via API
+  try {
+    const r = await API(`/api/replay/${encodeURIComponent(currentSymbol)}/${encodeURIComponent(currentTf)}?bar_index=${index}`);
+    const st = r.state;
+    if (st && st.decision){
+      const d = st.decision;
+      $("replay-decision-pill").textContent = `${d.durum} · ${d.yon} · kalite ${d.kalite}`;
+      $("replay-decision-pill").className = "pill " + pillClass(d.durum);
+      $("replay-decision-line").textContent = `aile ${d.gecerli_ailes}/4 · puan ${d.ailes_puani == null ? "—" : d.ailes_puani} · ${fmtTs(d.as_of)}`;
+    } else {
+      $("replay-decision-pill").textContent = "VERİ BEKLIYOR";
+      $("replay-decision-pill").className = "pill neutral";
+      $("replay-decision-line").textContent = "bu bar için karar üretilmedi";
+    }
+  } catch (e){
+    $("replay-decision-line").textContent = "karar yüklenemedi: " + e.message;
+  }
+  // outcome for this bar
+  await renderOutcome(currentSymbol, currentTf, index);
+}
+
+function replayPlayPause(){
+  replayPlaying = !replayPlaying;
+  $("replay-play").textContent = replayPlaying ? "Duraklat" : "Oynat";
+  if (replayPlaying){
+    replayTimer = setInterval(() => {
+      if (replayIndex >= replayFrames.length - 1){
+        replayPlaying = false; $("replay-play").textContent = "Oynat"; clearInterval(replayTimer); replayTimer = null;
+      } else {
+        goToReplayBar(replayIndex + 1);
+      }
+    }, 700);
+  } else {
+    if (replayTimer) clearInterval(replayTimer); replayTimer = null;
+  }
+}
+
+// ---------- Controls wiring ----------
+(async function init(){
+  await Promise.all([loadInventory(), loadSymbols()]);
+  const sel = $("symbol"), tf = $("tf"), btn = $("refresh");
+  let pending = null;
+  const go = () => { clearTimeout(pending); pending = setTimeout(() => render(sel.value, tf.value), 60); };
+  sel.addEventListener("change", go);
+  tf.addEventListener("change", go);
+  btn.addEventListener("click", () => { btn.classList.add("loading"); go(); setTimeout(()=>btn.classList.remove("loading"), 700); });
+
+  // Replay controls
+  $("replay-first").addEventListener("click", () => { replayPlaying=false; $("replay-play").textContent="Oynat"; goToReplayBar(0); });
+  $("replay-prev").addEventListener("click", () => { replayPlaying=false; $("replay-play").textContent="Oynat"; goToReplayBar(replayIndex - 1); });
+  $("replay-play").addEventListener("click", replayPlayPause);
+  $("replay-next").addEventListener("click", () => { replayPlaying=false; $("replay-play").textContent="Oynat"; goToReplayBar(replayIndex + 1); });
+  $("replay-last").addEventListener("click", () => { replayPlaying=false; $("replay-play").textContent="Oynat"; goToReplayBar(replayFrames.length - 1); });
+  $("replay-scrubber").addEventListener("input", (e) => { replayPlaying=false; $("replay-play").textContent="Oynat"; goToReplayBar(parseInt(e.target.value, 10)); });
+
+  // Layer toggles
+  for (const key of ["fvg","ob","liq","swing"]){
+    $("layer-"+key).addEventListener("click", () => {
+      activeLayers[key] = !activeLayers[key];
+      $("layer-"+key).className = activeLayers[key] ? "on" : "";
+      try { render(currentSymbol, currentTf); } catch(e){}
+    });
+  }
+
+  // Outcome calc
+  $("outcome-calc").addEventListener("click", () => {
+    const bi = parseInt($("outcome-bar").value, 10) || -1;
+    renderOutcome(currentSymbol, currentTf, bi);
+  });
+
+  render(sel.value || "THYAO", tf.value || "1d");
+  runSelftest();
+  window.addEventListener("resize", () => {
+    try { render(sel.value, tf.value); } catch(e){}
+    try { const c=$("chart"); if(c) drawChart(c, [], null); } catch(e){}
+  });
+})();
+
+// ---------- 3. Aşama: Scanner ----------
+let scannerData = [];
+let scannerSort = {key:"fiyat", dir:1};
+
+async function loadScanner(){
+  const tf = $("scanner-tf").value;
+  $("scanner-status").textContent = "taranıyor…";
+  try {
+    const d = await API(`/api/scanner?timeframe=${encodeURIComponent(tf)}`);
+    scannerData = (d.symbols || []).map(r => {
+      const dec = r.decision || {};
+      return {
+        symbol: r.symbol,
+        fiyat: r.fiyat == null ? "—" : r.fiyat,
+        yon: dec.yon || "—",
+        yon_kodu: dec.yon_kodu == null ? 0 : dec.yon_kodu,
+        kalite: dec.kalite == null ? 0 : dec.kalite,
+        smc: r.smc_count == null ? 0 : r.smc_count,
+        kaynak: r.kaynak || "—",
+        error: r.error,
+      };
+    });
+    renderScanner();
+  } catch (e){
+    $("scanner-body").innerHTML = `<tr><td colspan="6" class="err">Tarama hatası: ${e.message}</td></tr>`;
+  } finally {
+    $("scanner-status").textContent = "hazır";
+  }
+}
+
+function renderScanner(){
+  const f = $("scanner-filter").value;
+  let list = scannerData.filter(r => f === "all" || (f==="up" && r.yon_kodu===1) || (f==="down" && r.yon_kodu===-1) || (f==="neutral" && r.yon_kodu===0));
+  const sc = scannerSort;
+  list = [...list].sort((a,b) => {
+    let av = a[sc.key], bv = b[sc.key];
+    if (typeof av === "string") av = av.toUpperCase();
+    if (typeof bv === "string") bv = bv.toUpperCase();
+    if (av < bv) return -1 * sc.dir;
+    if (av > bv) return 1 * sc.dir;
+    return 0;
+  });
+  const tb = $("scanner-body"); tb.innerHTML = "";
+  for (const r of list){
+    const tr = document.createElement("tr");
+    tr.className = r.yon_kodu === 1 ? "row-up" : (r.yon_kodu === -1 ? "row-down" : "row-neutral");
+    tr.onclick = () => { $("symbol").value = r.symbol; render(r.symbol, currentTf); };
+    const fiyatTxt = typeof r.fiyat === "number" ? r.fiyat.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:4}) : r.fiyat;
+    tr.innerHTML = `
+      <td class="num">${fiyatTxt}</td>
+      <td>${r.yon}</td>
+      <td class="num">${r.kalite.toFixed(2)}</td>
+      <td class="num">${r.smc}</td>
+      <td>${r.kaynak}</td>
+      <td><b>${r.symbol}</b></td>
+    `;
+    tb.appendChild(tr);
+  }
+  $("scanner-note").textContent = `${list.length} sembol · filtre: ${f} · sıralama: ${sc.key} ${sc.dir===1?"↑":"↓"} · satıra tıklayın`;
+}
+
+function sortScanner(key){
+  if (scannerSort.key === key) scannerSort.dir *= -1;
+  else { scannerSort.key = key; scannerSort.dir = 1; }
+  renderScanner();
+}
+
+// ---------- Mimari Denetçi ----------
+async function loadArchitecture(symbol, tf){
+  try {
+    const a = await API(`/api/architecture/lineage?symbol=${encodeURIComponent(symbol)}&timeframe=${encodeURIComponent(tf)}`);
+    renderArchitecture(a);
+  } catch (e){
+    $("arch-detail").innerHTML = `<div class="err">Mimari denetçi yüklenemedi: ${e.message}</div>`;
+  }
+}
+
+function renderArchitecture(a){
+  const layers = $("arch-layers"); layers.innerHTML = "";
+  for (const l of a.katmanlar){
+    const card = document.createElement("div");
+    card.className = "arch-card";
+    card.onclick = () => {
+      document.querySelectorAll(".arch-card").forEach(c=>c.classList.remove("selected"));
+      card.classList.add("selected");
+      const detail = `
+        <div style="font-family:var(--mono);font-size:11px"><b>${l.ad}</b></div>
+        <div style="margin-top:4px"><b>Dosya:</b> ${l.dosya_yolu}</div>
+        <div><b>Satır:</b> ${l.satir} · <b>Var:</b> ${l.var}</div>
+        <div style="margin-top:4px"><b>Görev:</b> ${l.gorev}</div>
+        <div style="margin-top:4px"><b>Bağımlılık:</b> ${l.bagimlilik_dogrulama}</div>
+        <div style="margin-top:8px"><b>Canlı payload (${a.canli_sembol || "—"} @ ${a.canli_tf}):</b></div>
+        <pre style="font-size:10px;color:#38bdf8;background:#060b16;border:1px solid var(--border);border-radius:4px;padding:8px;overflow:auto;max-height:220px">${JSON.stringify(a.canli_payload || {}, null, 2)}</pre>
+      `;
+      $("arch-detail").innerHTML = detail;
+    };
+    card.innerHTML = `
+      <h4>${l.ad}</h4>
+      <div class="meta">${l.dosya} · ${l.satir} satır</div>
+      <div style="font-size:10.5px;color:var(--muted);margin-top:4px">${l.gorev}</div>
+    `;
+    layers.appendChild(card);
+  }
+  if (a.katmanlar.length > 0){
+    const first = document.querySelectorAll(".arch-card")[0];
+    first.classList.add("selected");
+    first.onclick();
+  }
+  const rules = $("arch-rules");
+  rules.innerHTML = a.kurallar.map(k => `
+    <div style="flex:1"><div style="font-size:10px;color:var(--muted)">${k.ad}</div><div><span class="durum ${k.durum.toLowerCase()}">${k.durum}</span> · ${k.detay}</div></div>
+  `).join("");
+}
+
+// ---------- Export Snapshot ----------
+function exportSnapshot(){
+  const parts = [];
+  parts.push("# Sistem Envanteri Anlık Raporu");
+  parts.push(`- Sembol: ${currentSymbol}`);
+  parts.push(`- Zaman Dilimi: ${currentTf}`);
+  parts.push(`- Zaman: ${new Date().toISOString()}`);
+  parts.push(`- Kaynak: ${$("price-src").textContent}`);
+  parts.push(`- Karar: ${$("decision-pill").textContent}`);
+  parts.push(`- Şelalesi: ${$("cascade-synthesis").textContent}`);
+  parts.push(`- Sonuç: ${$("outcome-note").textContent}`);
+  const md = parts.join("\n");
+  const blob = new Blob([md], {type: "text/markdown"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `rapor_${currentSymbol}_${currentTf}.md`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+}
+
+// ---------- Klavye Kısayolları ----------
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.target.tagName === "TEXTAREA") return;
+  if (e.code === "Space"){ e.preventDefault(); replayPlayPause(); }
+  else if (e.key === "ArrowLeft"){ e.preventDefault(); goToReplayBar(replayIndex - 1); }
+  else if (e.key === "ArrowRight"){ e.preventDefault(); goToReplayBar(replayIndex + 1); }
+  else if (e.key >= "1" && e.key <= "5"){
+    const map = {"1":"1d","2":"4h","3":"2h","4":"1h","5":"30m"};
+    const tf = map[e.key];
+    if (tf && tf !== currentTf){ $("tf").value = tf; render(currentSymbol, tf); }
+  }
+});
+
+// ---------- Kontrol bağlamaları ----------
+$("scanner-refresh").addEventListener("click", loadScanner);
+$("scanner-tf").addEventListener("change", loadScanner);
+$("scanner-filter").addEventListener("change", renderScanner);
+
+
+
+// ---------- 4. Aşama: Canlı Öz-Denetim ----------
+async function runSelftest(){
+  try {
+    const s = await API("/api/selftest");
+    const badge = $("selftest-badge");
+    badge.textContent = "Doğrulama: " + s.status.toUpperCase();
+    badge.className = "badge " + (s.status === "ok" ? "ok" : "warn");
+    badge.onclick = () => {
+      const subs = s.subsystems || {};
+      const lines = Object.entries(subs).map(([k, v]) => {
+        if (v && typeof v === "object" && !Array.isArray(v)) return "• " + k + ": " + JSON.stringify(v);
+        return "• " + k + ": " + v;
+      }).join("\n");
+      alert("Sistem Doğrulama Raporu\n\nDurum: " + s.status.toUpperCase() + "\nCommit: " + s.commit + "\nSaat/RNG: " + (s.saat_rng_yok ? "yok" : "var") + "\n\n" + lines);
+    };
+  } catch (e){
+    const badge = $("selftest-badge");
+    badge.textContent = "Doğrulama: HATA";
+    badge.className = "badge warn";
+  }
+}
+
+</script>
+</body>
+</html>

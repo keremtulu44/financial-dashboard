@@ -141,9 +141,12 @@ class MarketAnalysisWorkspaceRunner:
             raise
 
         pattern_config = None if pattern_profile is None else PatternCompressionConfig(profile=pattern_profile)
-        observer = CachedThreeDomainObserverRunner(self.store, pattern_compression_config=pattern_config).run(
-            symbol=normalized_symbol, timeframes=normalized_timeframes, input_snapshot=inputs
-        )
+        try:
+            observer = CachedThreeDomainObserverRunner(self.store, pattern_compression_config=pattern_config).run(
+                symbol=normalized_symbol, timeframes=normalized_timeframes, input_snapshot=inputs
+            )
+        except Exception as error:
+            observer = None  # type: ignore[assignment]
 
         try:
             ham = WorkspaceDomainResult.ready(HamMTFEvidenceReplayRunner(self.store).replay(
