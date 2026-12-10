@@ -141,15 +141,48 @@ aynı servis çağrılabilir.
 ## 8. LLM sağlayıcı soyutlaması
 
 `LLMProvider.complete(system, user, temperature)` arayüzü sağlayıcıdan bağımsızdır.
-Yapılandırma ortam değişkenleriyle verilir:
+Yapılandırma önceliği: **kabuk ortam değişkeni > `.env` dosyası > varsayılan**.
+`.env` dosyası `.gitignore` ile repo dışında tutulur; gerçek anahtarlar asla
+belgelere/commit'lere yazılmaz.
 
-- `AI_BRIEFING_PROVIDER` — `openai_compatible` (varsayılan) | `scripted`
-- `AI_BRIEFING_BASE_URL` — OpenAI-uyumlu uç nokta (ör. `https://.../v1`)
-- `AI_BRIEFING_API_KEY` — gizli anahtar (koda gömülmez, `.env`/ortamda durur)
-- `AI_BRIEFING_MODEL` — model adı
+| Değişken | Anlam | Varsayılan |
+| --- | --- | --- |
+| `AI_BRIEFING_PROVIDER` | `apiwrapper` \| `openai_compatible` \| `scripted` | `openai_compatible` |
+| `AI_BRIEFING_BASE_URL` | Uç nokta kökü (`https://<SUNUCU>/v1`) | — (zorunlu) |
+| `AI_BRIEFING_API_KEY` | Bearer anahtar | — (zorunlu) |
+| `AI_BRIEFING_MODEL` | Model adı | `apiwrapper` için `fleet` |
+| `AI_BRIEFING_MAX_TOKENS` | İstek başına azami çıktı tokenı | `8192` |
 
-Farklı sağlayıcılar (ücretsiz/toplu API'ler) aynı arayüze bağlanır; doğrulayıcı her
-sağlayıcı için aynı kuralları uygular.
+### 8.1 ApiWrapper eşlemesi
+
+ApiWrapper OpenAI-uyumlu `/chat/completions` şeması konuştuğu için doğrudan
+`OpenAICompatibleProvider` ile çalışır. İstek gövdesi sözleşmeye uygundur:
+`stream: false`, `model`, `messages` (system+user), isteğe bağlı `max_tokens`
+(ortak tavan 8192; NVIDIA modelleri için `AI_BRIEFING_MAX_TOKENS=4096` önerilir).
+
+Önerilen model seçimi:
+
+- `deep` — gün sonu brifingleri (derin analiz, uzun yanıt) — **varsayılan önerimiz**
+- `fleet` — genel amaçlı, sağlayıcılar arası yönlendirme
+- `fast` — hızlı denemeler ve düşük gecikme
+- `vision`, `web` — görsel analiz / arama; mevcut brifing akışının dışında
+
+İstemci davranışı: 429/500/502/503/504 ve ağ hatalarında üstel geri çekilme ile
+en fazla 4 deneme (`Retry-After` başlığına saygı gösterilir); 4xx istemci
+hatalarında yeniden deneme YAPILMAZ. ApiWrapper'ın kendi sağlayıcı yuvalarına
+(Groq/NVIDIA/Cloudflare/Gemini) dağıtım yapması bu katmanı ilgilendirmez.
+
+### 8.2 Token planlama (ApiWrapper kotaları için)
+
+Brifing başına tipik ayak izi: ~3.000-6.000 girdi tokenı (sistem promptu + kanıt
+paket) + ~500-1.500 çıktı tokenı. BIST-50 için tek günlük üretim ≈ 50 istek ≈
+250.000-350.000 toplam token. Sağlayıcı kotanıza göre:
+
+- Küçük başlayın: `--symbols THYAO,GARAN` ile test edin, sonra listeyi büyütün
+- Groq yuvalarının günde ~200.000 token/slot olduğu belirtiliyor; toplam kapasite
+  sağlayıcı panellerinden doğrulanmalıdır (birimler token/neuron/kredi farklıdır)
+- Yerel koruma sınırları: Groq/Cloudflare 10 istek/dk/yuva, NVIDIA/Gemini 5 istek/dk/yuva;
+  seri üretimde istemci zaten yanıta göre doğal ritimde ilerler
 
 ## 9. Test zorunlulukları
 

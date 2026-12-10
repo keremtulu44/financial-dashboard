@@ -78,10 +78,12 @@ doğrulayıcıdan geçer, geçmeyenler "⚠ kaynaksız" damgasıyla işaretlenir
 ```bash
 python -m pip install -e ".[ai]"
 
-# LLM sağlayıcısı (OpenAI-uyumlu uç nokta; ayrıntılar: docs/ai_briefing_contract.md §8)
-export AI_BRIEFING_BASE_URL="https://.../v1"
-export AI_BRIEFING_API_KEY="..."
-export AI_BRIEFING_MODEL="..."
+# LLM sağlayıcısı: anahtarları .env dosyasına yazın (kabuk değişkenleri de olur)
+cp .env.example .env && nano .env
+#   AI_BRIEFING_PROVIDER=apiwrapper
+#   AI_BRIEFING_BASE_URL=https://<SUNUCU-ADRESINIZ>/v1
+#   AI_BRIEFING_API_KEY=<APIWRAPPER_API_KEY>     # asla belgeye/sohbete yazmayın
+#   AI_BRIEFING_MODEL=deep                       # deep | fleet | fast | code
 
 # Gün sonu üretimi (BIST kapanışı sonrası, ~18:00)
 financial-dashboard-ai-generate --symbols THYAO,GARAN
@@ -92,6 +94,17 @@ financial-dashboard-ai-generate --symbols THYAO --template risk_kontrolu
 # Sade, mobil uyumlu brifing paneli (Termux dahil)
 financial-dashboard-ai --host 0.0.0.0 --port 8000
 ```
+
+### Termux kurulumu (Android)
+
+```bash
+bash scripts/termux_setup.sh          # tam mod: pipeline + üretim + panel
+bash scripts/termux_setup.sh panel    # yalnızca panel (hafif, pandas gerekmez)
+```
+
+Script `python` + `git` kurar, venv açar, bağımlılıkları yükler ve `.env`
+şablonunu yerleştirelinir. Panel modunda üretim yapılamaz; üretim PC'de yapılıp
+`storage/ai_briefings` klasörü telefona kopyalanır.
 
 Kayıtlar cihazda `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` altında tutulur; panelde
 fiyat seviye haritası, güven göstergesi, yön günlükleri şeridi ve dün/bugün karşılaştırması
