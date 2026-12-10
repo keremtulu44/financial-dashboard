@@ -89,6 +89,31 @@ def test_history_endpoint_returns_daily_series(tmp_path) -> None:
     assert history[-1]["template"] == "gunluk_bist"
 
 
+def test_scan_endpoint_and_day_payload(tmp_path) -> None:
+    from financial_dashboard.ai_briefing.scan import run_scan
+
+    client = make_client(tmp_path)
+    # Aynı günlük kökü üzerinde bağımsız tarama servisi kuralım
+    journal = BriefingJournal(tmp_path / "journal")
+    provider = ScriptedProvider(responses=(make_response(),))
+    scan_service = BriefingService(
+        provider, journal, workspace_factory=lambda s: make_fake_workspace(s)
+    )
+    run_scan(scan_service, ["THYAO", "GARAN"], day="2026-12-10", top_k=1, min_score=45.0)
+
+    client2 = TestClient(create_app(journal=journal, service=None))
+    report = client2.get("/api/scan/2026-12-10").json()
+    assert len(report["symbols"]) == 2
+    assert len(report["selected"]) == 1
+
+    day = client2.get("/api/day/2026-12-10").json()
+    assert day["scan"]["selected"] == report["selected"]
+    assert client2.get("/api/scan/2026-12-01").status_code == 404
+
+    # Panelde tarama tablosu görünmeli
+    assert "Tarama Hunisi" in client2.get("/").text
+
+
 def test_generate_rejects_unknown_template(tmp_path) -> None:
     client = make_client(tmp_path)
     response = client.post("/api/generate", json={"template": "uydurma"})

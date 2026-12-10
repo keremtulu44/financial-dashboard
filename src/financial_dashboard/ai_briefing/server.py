@@ -85,6 +85,19 @@ HTML_PAGE = """<!DOCTYPE html>
   .hist .day { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 34px; }
   .hist .bar- { width: 16px; border-radius: 4px 4px 0 0; min-height: 3px; }
   .hist .lbl { font-size: .62rem; color: var(--muted); }
+  .scan-box { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 14px; }
+  .scan-row { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; border-left: 4px solid transparent; }
+  .scan-row + .scan-row { border-top: 1px solid var(--line); }
+  .scan-row.sel { border-left-color: var(--ok); background: #1a7f3710; }
+  .scan-row.err { border-left-color: var(--bad); }
+  .scan-rank { width: 26px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .85rem; }
+  .scan-sym { font-weight: 700; min-width: 72px; }
+  .scan-score { min-width: 110px; display: flex; align-items: center; gap: 6px; }
+  .score-track { flex: 1; height: 8px; border-radius: 999px; background: #8883; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+  .scan-reasons { flex: 1; display: flex; gap: 4px; flex-wrap: wrap; }
+  .scan-flag { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #1a7f3722; color: var(--ok); white-space: nowrap; }
+  .scan-flag.no { background: #8882; color: var(--muted); }
   .muted { color: var(--muted); }
   .gen-status { min-height: 1.2em; margin: 4px 0 12px; font-size: .9rem; }
   .empty { text-align: center; padding: 32px 12px; color: var(--muted); }
@@ -272,6 +285,37 @@ function renderRecord(rec, prev, history) {
   </div>`;
 }
 
+/* ---------- Tarama hunisi tablosu ---------- */
+function renderScan(report) {
+  if (!report || !(report.symbols || []).length) return "";
+  const selected = new Set(report.selected || []);
+  const rows = [...(report.symbols || [])]
+    .sort((a, b) => (b.score - a.score) || String(a.symbol).localeCompare(String(b.symbol)))
+    .map((item, i) => {
+      const isSel = selected.has(item.symbol);
+      const isErr = item.status === "WORKSPACE_ERROR";
+      const reasons = (item.reasons || []).slice(0, 3).map(r =>
+        `<span class="chip">${esc(String(r).split("[K:")[0].trim().slice(0, 26))}</span>`).join("");
+      return `<div class="scan-row ${isSel ? "sel" : ""} ${isErr ? "err" : ""}">
+        <div class="scan-rank">${i + 1}</div>
+        <div class="scan-sym">${esc(item.symbol)}</div>
+        <div class="scan-score">
+          <div class="score-track"><div class="score-fill" style="width:${Math.max(2, Math.min(100, item.score || 0))}%"></div></div>
+          <b>${fmt(item.score)}</b>
+        </div>
+        <div class="scan-reasons">${reasons}</div>
+        <div class="scan-flag ${isSel ? "" : "no"}">${isSel ? "AI ✓" : (isErr ? "hata" : "elendi")}</div>
+      </div>`;
+    }).join("");
+  const refreshNote = (report.refresh_notes && Object.keys(report.refresh_notes).length)
+    ? `<div class="muted" style="font-size:.8rem;margin-top:6px">Veri tazeleme etkin: Yahoo 1d + tvDatafeed 15m</div>` : "";
+  return `<div class="scan-box">
+    <div class="section-title" style="margin-top:0">Tarama Hunisi — ${(report.selected || []).length} / ${(report.symbols || []).length} seçildi
+      <span class="muted" style="text-transform:none;font-weight:400"> · min puan ${fmt(report.min_score)} · üst sınır ${fmt(report.top_k)}</span></div>
+    ${rows}${refreshNote}
+  </div>`;
+}
+
 /* ---------- Veri yükleme ---------- */
 async function loadDays() {
   const days = await fetchJSON("/api/days");
@@ -296,7 +340,8 @@ async function loadDay(day) {
     try { histories[rec.symbol] = await fetchJSON(`/api/history/${encodeURIComponent(rec.symbol)}`); }
     catch (e) { histories[rec.symbol] = []; }
   }));
-  content.innerHTML = records.map(rec => renderRecord(rec, (data.comparisons || {})[rec.symbol], histories[rec.symbol])).join("");
+  content.innerHTML = renderScan(data.scan)
+    + records.map(rec => renderRecord(rec, (data.comparisons || {})[rec.symbol], histories[rec.symbol])).join("");
 }
 
 document.getElementById("daySelect").addEventListener("change", e => loadDay(e.target.value));
@@ -395,6 +440,7 @@ def create_app(
             "previous_date": previous,
             "records": records,
             "comparisons": comparisons,
+            "scan": journal_obj.load_scan(date_text),
         }
 
     @app.get("/api/history/{symbol}")
@@ -416,6 +462,17 @@ def create_app(
                 }
             )
         return items
+
+    @app.get("/api/scan/{day}")
+    def scan_report(day: str) -> dict[str, Any]:
+        try:
+            date_text = normalize_date(day)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        report = journal_obj.load_scan(date_text)
+        if report is None:
+            raise HTTPException(status_code=404, detail=f"tarama raporu yok: {date_text}")
+        return report
 
     @app.get("/api/briefing/{day}/{symbol}")
     def briefing(day: str, symbol: str) -> dict[str, Any]:

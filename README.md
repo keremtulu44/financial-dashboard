@@ -88,6 +88,10 @@ cp .env.example .env && nano .env
 # Gün sonu üretimi (BIST kapanışı sonrası, ~18:00)
 financial-dashboard-ai-generate --symbols THYAO,GARAN
 
+# ÖNERİLEN: tarama hunisi — önce süzgeç, sonra AI (kota dostu)
+# mumları tazele → domainleri çalıştır → anlamlı 15-20 sembolü ayıkla → AI brifingi
+financial-dashboard-ai-scan --refresh --top 18 --min-score 45
+
 # Brifing türü seçimi: gunluk_bist (varsayılan) | risk_kontrolu | hafta_sonu
 financial-dashboard-ai-generate --symbols THYAO --template risk_kontrolu
 

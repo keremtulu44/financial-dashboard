@@ -36,6 +36,7 @@ ai = [
 financial-dashboard-ui = "financial_dashboard.ui.launcher:main"
 financial-dashboard-ai = "financial_dashboard.ai_briefing.server:main"
 financial-dashboard-ai-generate = "financial_dashboard.ai_briefing.run:main"
+financial-dashboard-ai-scan = "financial_dashboard.ai_briefing.run:scan_main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

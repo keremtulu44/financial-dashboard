@@ -193,6 +193,48 @@ paket) + ~500-1.500 çıktı tokenı. BIST-50 için tek günlük üretim ≈ 50 
 - Servis: scripted sağlayıcıyla uçtan uca kayıt; sağlayıcı hatasında `PROVIDER_ERROR`.
 - Server: sağlık ucu, gün listesi, üretim ucu, Türkçe panel.
 
+## 9. Tarama hunisi (scan funnel)
+
+Önerilen gün sonu akışı budur: **AI yalnızca anlamlı sembollere sorulur.**
+
+```bash
+financial-dashboard-ai-scan --refresh --top 18 --min-score 45
+```
+
+1. **Veri**: `--refresh` ile mumlar tek seferde tazelenir — Yahoo `1d` + tvDatafeed
+   `15m` (→ oturum duyarlı `30m/1h/2h/4h/1d` resample). Ağ/ek yoksa tarama mevcut
+   parquet cache ile devam eder, durum rapora not edilir.
+2. **Domainler**: her sembolde `MarketAnalysisWorkspace` replay'ı + digest çıkarımı.
+3. **Süzgeç** (`significance.evaluate_digest`): kural tabanlı, LLM'siz, tekrarlanabilir
+   puanlama (0-100). Sinyal tablosu:
+
+   | Sinyal | Koşul | Puan |
+   | --- | --- | --- |
+   | `taze_yapi` | son 5 günde onaylanmış dış yapı olayı (CHoCH +30 / BOS +25) | 25-30 |
+   | `olgun_kirilim` | bos_maturity CONTINUATION/TRANSITION_CONFIRMATION | +10 |
+   | `yonlu_baski` | BULLISH/BEARISH_PRESSURE | +15 |
+   | `baski_gecisi` | zayıflama/geçiş baskısı (risk odağı) | +8 |
+   | `hedef_yakin` | en yakın küme ≤1.5 ATR (+20) / ≤3 ATR (+10) | 10-20 |
+   | `aktif_destek` | stabil destek ACTIVE, altında kapanış yok | +10 |
+   | `hacim_dogrulama` | STRUCTURE_SUPPORTED bağlantısı | +10 |
+   | `hacim_catismasi` | hacim-yapı çatışması (risk odağı) | +8 |
+   | `volatilite_gecis` | erken yön geçişi sinyali | +10 |
+   | `bolge_catisması` | karşıt bölge çakışması (risk odağı) | +8 |
+   | `hedefe_yaklasma` | anlamsal hedefe yaklaşma | +5 |
+
+   An fiyatı yoksa puan 0'dır ve AI çağrısı yapılmaz. Toplam 100'de kapatılır.
+4. **Seçim**: `score >= min_score` (varsayılan 45) içinden en yüksek `top_k`
+   (varsayılan 15-20 arası; 18) sembol seçilir. Elendi/üst sınır dışı/hata durumları
+   raporda açıkça yazılır.
+5. **AI**: yalnızca seçilenlere brifing üretilir; prompt'a `scan` bağlamı (puan +
+   gerekçeler) eklenir — AI seçim nedenini bilir ama bu bağlam kanıt ÜRETMEZ.
+6. **Rapor**: `storage/ai_briefings/YYYY-MM-DD/scan.json` — tüm sembollerin puanları,
+   gerekçeleri, seçim durumları ve veri tazeleme notları. Panelde "Tarama Hunisi"
+   tablosu olarak gösterilir; `GET /api/scan/{tarih}` ile okunur.
+
+Kotalar için: 50 sembolün tamamına AI çağırmak yerine ~18'e indirmek, günlük token
+tüketimini yaklaşık üçte bire düşürür (bkz. §8.2).
+
 ## 10. Sürüm
 
 `contract_version = 1`. Kurallardaki değişiklikler bu belgeyle sürümlenir; günlük

@@ -100,7 +100,9 @@ yaz. Tahmine dayalı olmasın.
 liste halidir; her kayıtta "id" (atıf kimliği), "domain" (alan), "text" (değerler "alan=değer" \
 biçiminde) bulunur. Değerleri metindeki "alan=değer" çiftlerinden oku; değerlerin kendisini \
 değiştirme. "domain_status" alanları hangi analiz alanlarının sağlıklı çalıştığını gösterir; \
-ERROR olan bir alanı brifinge dahil etme, "evidence_gaps" olarak belirt.
+ERROR olan bir alanı brifinge dahil etme, "evidence_gaps" olarak belirt. Pakette "scan" \
+alanı varsa bu, sembolün tarama süzgecinden geçme nedenidir (puan + gerekçeler): bağlam \
+olarak kullanabilirsin ama YENİ KANIT ÜRETMEZ; gerekçelerdeki atıfları aynen koru.
 
 11. GÜVEN KALİBRASYONU (confidence — bu tabloya sadık kal):
 - 0-20: kanıt yetersiz veya ısınma (warmup) aşamasında; yorum neredeyse yapılamaz.

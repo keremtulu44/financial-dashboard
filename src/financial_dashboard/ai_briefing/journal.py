@@ -71,6 +71,8 @@ class BriefingJournal:
             return []
         records: list[dict[str, Any]] = []
         for path in sorted(directory.glob("*.json")):
+            if path.name == "scan.json":
+                continue  # tarama raporu brifing kaydı değildir
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, OSError):
@@ -78,6 +80,28 @@ class BriefingJournal:
             if isinstance(data, dict):
                 records.append(data)
         return records
+
+    def scan_path(self, day: str | _date | None) -> Path:
+        return self.root / normalize_date(day) / "scan.json"
+
+    def save_scan(self, report: dict[str, Any]) -> Path:
+        report = dict(report)
+        report.setdefault("schema_version", 1)
+        report["date"] = normalize_date(report.get("date"))
+        path = self.scan_path(report["date"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+        return path
+
+    def load_scan(self, day: str | _date | None) -> dict[str, Any] | None:
+        path = self.scan_path(day)
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            return None
+        return data if isinstance(data, dict) else None
 
     def list_days(self) -> list[str]:
         days = [entry.name for entry in self.root.iterdir() if entry.is_dir() and _DATE_RE.fullmatch(entry.name)]
