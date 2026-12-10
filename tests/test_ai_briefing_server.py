@@ -114,6 +114,19 @@ def test_scan_endpoint_and_day_payload(tmp_path) -> None:
     assert "Tarama Hunisi" in client2.get("/").text
 
 
+def test_generate_accepts_singular_symbol(tmp_path) -> None:
+    """"{"symbol": "X"} tekil gövde de desteklenmeli (sözleşme: tek sembol ya da liste)."""
+
+    client = make_client(tmp_path)
+    response = client.post(
+        "/api/generate",
+        json={"date": "2026-12-10", "symbol": "THYAO"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert [record["symbol"] for record in body["records"]] == ["THYAO"]
+
+
 def test_generate_rejects_unknown_template(tmp_path) -> None:
     client = make_client(tmp_path)
     response = client.post("/api/generate", json={"template": "uydurma"})

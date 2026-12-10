@@ -82,10 +82,14 @@ rehberini ve doğru/yanlış biçim örneğini içermelidir.
    durum `INVALID_RESPONSE` olur.
 2. `direction` yalnızca `LONG/SHORT/NEUTRAL` olabilir; `confidence` 0-100 aralığında.
 3. **Atıf kuralı:** `[K:KIMLIK]` ile atıf yapılan her kimlik kayıtta bulunmalı. Bilinmeyen
-   kimlik → `bilinmeyen_atıf` bayrağı.
+   kimlik → `bilinmeyen_atıf` bayrağı. Kimlikler iki nokta içerebilir
+   (`STRUCT/evt/SEMBOL:1d:EXTERNAL:5`); atıf kalıbı bu biçimleri tanır.
 4. **Sayı kuralı:** Anlatı alanlarındaki (özet, notlar, riskler, geçersizlik) her sayısal
-   değer kanıt kaydındaki değerlerle (göreli `1e-4` toleransla) eşleşmeli. Eşleşmeyen →
-   `kaynaksız_değer` bayrağı (kullanıcıya "⚠ kaynaksız" olarak gösterilir).
+   değer kanıt kaydındaki değerlerle (göreli `1e-4` / mutlak `0.01` toleransla) eşleşmeli.
+   Kanıt metinlerindeki ".6g" yuvarlamasıyla yazılmış değerler (ör. `170.653` ↔
+   `170.6528633`) eşleşmiş sayılır; "1.250" gibi ondalık/binlik belirsiz kalıplarda her iki
+   okumadan biri kanıtla eşleşirse kabul edilir. Eşleşmeyen → `kaynaksız_değer` bayrağı
+   (kullanıcıya "⚠ kaynaksız" olarak gösterilir).
 5. **Atıfsız iddia kuralı:** Sayısal değer taşıyan bir cümlede en az bir geçerli `[K:...]`
    atıfı bulunmalı; yoksa `atıfsız_sayısal_iddia` bayrağı.
 6. **Plan seviyesi kuralı:** `trade_plan` içindeki giriş/stop/hedef fiyatları da aynı

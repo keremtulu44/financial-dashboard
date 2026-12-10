@@ -96,12 +96,15 @@ yaz. Tahmine dayalı olmasın.
 - "evidence_gaps": veri olmayan/zayıf alanlar; en fazla 4 madde.
 - "cited_evidence_ids": metinde kullandığın tüm kanıt kimlikleri, tekrarsız.
 
-10. KANIT PAKETİ BİÇİMİ: Paket bir JSON nesnesidir. "evidence" alanı kayıtlı kanıtların \
-liste halidir; her kayıtta "id" (atıf kimliği), "domain" (alan), "text" (değerler "alan=değer" \
-biçiminde) bulunur. Değerleri metindeki "alan=değer" çiftlerinden oku; değerlerin kendisini \
-değiştirme. "domain_status" alanları hangi analiz alanlarının sağlıklı çalıştığını gösterir; \
-ERROR olan bir alanı brifinge dahil etme, "evidence_gaps" olarak belirt. Pakette "scan" \
-alanı varsa bu, sembolün tarama süzgecinden geçme nedenidir (puan + gerekçeler): bağlam \
+10. KANIT PAKETİ BİÇİMİ: Paket iki katmanlıdır. (a) "evidence" alanı yapısal alan \
+bloklarıdır ("domains": pressure, structure, location, ham, volume, targeting vb.). \
+(b) "kayitli_kanitlar" alanı kayıtlı kanıtların listesidir; her satırda "id" (atıf \
+kimliği), "domain" (alan), "label" ve "text" (değerler "alan=değer" biçiminde) bulunur. \
+Sayısal değerleri TERCİHEN "text" içindeki "alan=değer" çiftlerinden olduğu gibi \
+kopyala; yapısal bloklardaki sayısal alanlar aynı değerleri içerir. "domain_status" \
+alanları hangi analiz alanlarının sağlıklı çalıştığını gösterir; ERROR olan bir alanı \
+brifinge dahil etme, "evidence_gaps" olarak belirt. Pakette "scan" alanı varsa bu, \
+sembolün tarama süzgecinden geçme nedenidir (puan + gerekçeler): bağlam \
 olarak kullanabilirsin ama YENİ KANIT ÜRETMEZ; gerekçelerdeki atıfları aynen koru.
 
 11. GÜVEN KALİBRASYONU (confidence — bu tabloya sadık kal):
@@ -158,7 +161,7 @@ def build_user_prompt(digest: BriefingDigest, template: str = DEFAULT_TEMPLATE) 
         "as_of": digest.as_of,
         "brifing_turu": template,
         "evidence": digest.payload,
-        "kayitli_kanit_kimlikleri": digest.registry.prompt_rows(),
+        "kayitli_kanitlar": digest.registry.prompt_rows(),
     }
     rendered = json.dumps(payload, ensure_ascii=False, indent=1, default=str)
     return (

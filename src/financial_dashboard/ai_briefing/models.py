@@ -69,7 +69,12 @@ class EvidenceRegistry:
 
     def prompt_rows(self) -> list[dict[str, str]]:
         return [
-            {"id": fact.evidence_id, "domain": fact.domain, "label": fact.label}
+            {
+                "id": fact.evidence_id,
+                "domain": fact.domain,
+                "label": fact.label,
+                "text": fact.text,
+            }
             for fact in self.facts
         ]
 

@@ -66,7 +66,8 @@ def _parse_iso(value: Any) -> datetime | None:
         parsed = datetime.fromisoformat(text)
     except ValueError:
         return None
-    return parsed
+    # Saat dilimi farkları çarpmayı bozmasın: karşılaştırmayı yerel duvar saatiyle yap.
+    return parsed.replace(tzinfo=None)
 
 
 def evaluate_digest(
@@ -101,6 +102,7 @@ def evaluate_digest(
         reasons.append(reason)
 
     reference = reference_time or _parse_iso(payload.get("as_of")) or datetime.now()
+    reference = reference.replace(tzinfo=None)
     window = timedelta(days=fresh_event_days)
 
     # 1) Taze yapı olayı (BOS/CHoCH) — huninin en güçlü sinyali

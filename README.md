@@ -97,6 +97,13 @@ financial-dashboard-ai-generate --symbols THYAO --template risk_kontrolu
 
 # Sade, mobil uyumlu brifing paneli (Termux dahil)
 financial-dashboard-ai --host 0.0.0.0 --port 8000
+
+# Çevrimdışı uçtan uca simülasyon (ağ yokken, canlı akışın birebir provası):
+python scripts/seed_synthetic_cache.py --days 65   # data/cache'e sentetik BIST verisi
+python scripts/mock_apiwrapper.py --port 9010      # sahte ApiWrapper (OpenAI-uyumlu)
+# .env içinde AI_BRIEFING_BASE_URL=http://127.0.0.1:9010/v1 iken yukarıdaki komutlar
+# gerçek akışı uçtan uca çalıştırır (HTTP → yanıt → doğrulama → kayıt → panel);
+# gerçek sunucu bilgilerinizi yazdığınızda aynı komutlar ApiWrapper'a gider.
 ```
 
 ### Termux kurulumu (Android)

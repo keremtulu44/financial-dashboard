@@ -499,7 +499,11 @@ def create_app(
                 },
             )
         payload = body or {}
-        raw_symbols = payload.get("symbols") or symbol_list
+        raw_symbols = payload.get("symbols")
+        if not raw_symbols and payload.get("symbol"):
+            raw_symbols = [payload["symbol"]]
+        if not raw_symbols:
+            raw_symbols = symbol_list
         symbols_to_run = [normalize_symbol(item) for item in raw_symbols]
         date_text = normalize_date(payload.get("date"))
         template = str(payload.get("template") or "gunluk_bist")

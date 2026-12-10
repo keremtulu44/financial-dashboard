@@ -32,7 +32,7 @@ from financial_dashboard.ai_briefing.models import (
     EvidenceRegistry,
 )
 
-CITATION_RE = re.compile(r"\[K:([A-Za-z0-9_\-/\.]+)\]")
+CITATION_RE = re.compile(r"\[K:([^\]]+)\]")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+|\n+")
 _NUMBER_RE = re.compile(r"(?<![\w.-])(\d{1,3}(?:[. ]\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)(?![\w%])")
 
@@ -62,9 +62,27 @@ _PLAN_NUMBER_FIELDS: tuple[tuple[str, ...], ...] = (
 
 
 def _parse_number(raw: str) -> float | None:
+    candidates = _number_candidates(raw)
+    return candidates[0] if candidates else None
+
+
+def _number_candidates(raw: str) -> list[float]:
+    """Bir sayısal tokene aday sayısal okumalar üretir.
+
+    "170.653" gibi tek gruplu üç basamaklı kalıplar BELİRSİZDİR: hem ondalık
+    (170.653) hem binlik ayracı (170653) olabilir. Metinlerdeki makine
+    biçimli sayılar ondalık olduğundan ondalık okuma önce denenir; kanıt
+    değeriyle eşleşme her iki okumadan biriyle sağlanabilir.
+    """
+
     text = raw.strip()
     if not text:
-        return None
+        return []
+    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+", text):
+        grouped = float(text.replace(".", ""))
+        if text.count(".") == 1:
+            return [float(text), grouped]
+        return [grouped]
     if "," in text and "." in text:
         if text.rfind(",") > text.rfind("."):
             text = text.replace(".", "").replace(",", ".")
@@ -72,12 +90,10 @@ def _parse_number(raw: str) -> float | None:
             text = text.replace(",", "")
     elif "," in text:
         text = text.replace(",", ".")
-    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+", text):
-        text = text.replace(".", "")
     try:
-        return float(text)
+        return [float(text)]
     except ValueError:
-        return None
+        return []
 
 
 def _mask_text(text: str) -> str:
@@ -87,12 +103,12 @@ def _mask_text(text: str) -> str:
     return masked
 
 
-def _extract_numbers(text: str) -> list[float]:
-    numbers: list[float] = []
+def _extract_numbers(text: str) -> list[tuple[float, ...]]:
+    numbers: list[tuple[float, ...]] = []
     for match in _NUMBER_RE.finditer(_mask_text(text)):
-        value = _parse_number(match.group(1))
-        if value is not None:
-            numbers.append(value)
+        candidates = _number_candidates(match.group(1))
+        if candidates:
+            numbers.append(tuple(candidates))
     return numbers
 
 
@@ -164,16 +180,16 @@ def _check_numbers_in_sentence(
         return
     cited = CITATION_RE.findall(sentence)
     registry_numbers = registry.number_set()
-    for value in numbers:
-        if _matches_registry(value, registry_numbers):
+    for candidates in numbers:
+        if any(_matches_registry(value, registry_numbers) for value in candidates):
             continue
-        if _is_allowed_extra(value, sentence):
+        if any(_is_allowed_extra(value, sentence) for value in candidates):
             continue
         flags.append(
             AuditFlag(
                 code=FLAG_UNSOURCED_NUMBER,
                 field=field,
-                detail=f"kanıt kaydında karşılığı olmayan değer: {format(value, '.6g')}",
+                detail=f"kanıt kaydında karşılığı olmayan değer: {format(candidates[0], '.6g')}",
                 sentence=_snippet(sentence),
             )
         )
@@ -220,15 +236,22 @@ def _check_plan_numbers(
     registry_numbers = registry.number_set()
 
     def check_value(path: tuple[str, ...], raw: Any) -> None:
-        value = _parse_number(str(raw)) if isinstance(raw, (int, float, str)) and not isinstance(raw, bool) else None
-        if value is None:
+        if isinstance(raw, bool) or raw is None:
             return
-        if not _matches_registry(value, registry_numbers):
+        if isinstance(raw, (int, float)):
+            candidates: tuple[float, ...] = (float(raw),)
+        elif isinstance(raw, str):
+            candidates = tuple(_number_candidates(raw))
+        else:
+            return
+        if not candidates:
+            return
+        if not any(_matches_registry(value, registry_numbers) for value in candidates):
             flags.append(
                 AuditFlag(
                     code=FLAG_PLAN_LEVEL_UNSOURCED,
                     field=".".join(path),
-                    detail=f"plan seviyesi kanıt değerleriyle eşleşmiyor: {format(value, '.6g')}",
+                    detail=f"plan seviyesi kanıt değerleriyle eşleşmiyor: {format(candidates[0], '.6g')}",
                 )
             )
 
