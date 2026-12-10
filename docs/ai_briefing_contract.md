@@ -1,0 +1,138 @@
+# AI Briefing Contract (v1)
+
+Bu belge, `financial_dashboard.ai_briefing` paketinin sözleşmesidir. Paket, deterministik
+analiz motorlarının üzerine eklenen **salt-okunur bir yorum katmanıdır**. Analiz motorlarının,
+veri hattının veya kanıt kurallarının yerine geçmez.
+
+## 1. Amaç
+
+Gün sonunda (BIST seansı kapanışı sonrası, kullanıcı tetiklediğinde) bir sembol için
+`MarketAnalysisWorkspace` çıktısını Türkçe, kaynak işaretli bir brifinge dönüştürmek:
+
+- günün teknik özeti (`summary`),
+- yön görüşü (`direction`: `LONG | SHORT | NEUTRAL`) + güven düzeyi (`confidence`: 0-100),
+- **işlem planı taslağı** (`trade_plan`: giriş bölgesi, stop, hedef seviyeler, geçersizlik koşulu),
+- anahtar riskler (`key_risks`) ve kanıt boşlukları (`evidence_gaps`).
+
+Çıktı bir **görüş**tür, yatırım tavsiyesi değildir; otomatik işlem üretmez veya iletmez.
+
+## 2. Yetki sınırları (değiştirilemez)
+
+1. AI katmanı kanıt sistemine **yazamaz**: motorların snapshot'larını, parquet cache'i,
+   konfigürasyonu değiştirmez.
+2. AI katmanı **işlem emri üretmez**, aracı kuruma erişmez, portföy değiştirmez.
+3. Tek gerçeklik deterministik motorlardır. AI yalnızca `EvidenceRegistry` içindeki
+   değerleri kullanabilir; pakette olmayan bir sayıyı üretirse doğrulayıcı onu damgalar.
+4. `Ham` ve `Volume` katmanları destekleyici kanıttır; Market Structure yerine geçemez
+   (README'deki alan kuralı aynen korunur).
+
+## 3. Bileşenler
+
+| Bileşen | Dosya | Görev |
+| --- | --- | --- |
+| Digest | `digest.py` | `MarketAnalysisWorkspace` → `BriefingDigest` (JSON payload + `EvidenceRegistry`) |
+| Prompt | `prompt.py` | Türkçe sistem+görev promptu (kural seti, JSON şeması) |
+| Sağlayıcı | `provider.py` | `LLMProvider` protokolü; OpenAI-uyumlu HTTP; scripted (test) |
+| Doğrulayıcı | `validator.py` | Yanıtın kanıt kaydıyla karşılaştırılması, ⚠ bayraklar |
+| Günlük | `journal.py` | Cihaz içi kayıt: `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` |
+| Servis | `service.py` | Orkestra: digest → prompt → LLM → doğrulama → günlük |
+| Panel | `server.py` | FastAPI/uvicorn; sade, mobil uyumlu brifing paneli |
+| CLI | `run.py` | `financial-dashboard-ai-generate` ile toplu gün sonu üretimi |
+
+## 4. Kanıt kimlikleri (Evidence ID)
+
+Her kanıt kaydı benzersiz bir kimlik taşır ve `[K:KIMLIK]` biçiminde atıf edilir:
+
+- `PRESSURE` — MTF baskı/geri kazanım durumu
+- `STRUCT/prog-up`, `STRUCT/prog-down` — yapı ilerlemesi
+- `STRUCT/evt/{event_uid}` — en güncel dış yapı olayları (BOS/CHoCH)
+- `LOC/state`, `LOC/zone/{zone_uid}`, `LOC/conflict/{conflict_uid}` — S/R konumu
+- `SUP/lifecycle` — stabil destek yaşam döngüsü
+- `VOLAT/{tf}` — volatilite/yön geçişi
+- `HAM/{tf}` — Ham destek katmanları (fiyat/momentum/zamanlama/akış)
+- `VOL/{tf}`, `VOL/{tf}/link/{i}` — hacim katılımı ve yapı bağlantıları
+- `LIQ/{uid}`, `OB/{uid}`, `FVG/{uid}` — hedef kanıtları
+- `TGT/price`, `TGT/atr`, `TGT/cluster/{identity}`, `TGT/nearest/{up|down}`, `TGT/confluence/{up|down}`
+- `SEM/obj/{identity}`, `SEM/zone/{identity}`, `SEM/conf/{identity}` — anlamsal hedefleme
+
+Kimlikler günlük kayda da gömülür; brifing metni ile kanıt arasında izlenebilirlik sağlanır.
+
+## 5. Doğrulama kuralları (validator)
+
+1. Yanıt bir JSON nesnesi olmalı; `summary`, `direction`, `confidence`, `trade_plan`,
+   `key_risks`, `evidence_gaps`, `cited_evidence_ids` alanlarını içermeli. Çözümlenemezse
+   durum `INVALID_RESPONSE` olur.
+2. `direction` yalnızca `LONG/SHORT/NEUTRAL` olabilir; `confidence` 0-100 aralığında.
+3. **Atıf kuralı:** `[K:KIMLIK]` ile atıf yapılan her kimlik kayıtta bulunmalı. Bilinmeyen
+   kimlik → `bilinmeyen_atıf` bayrağı.
+4. **Sayı kuralı:** Anlatı alanlarındaki (özet, notlar, riskler, geçersizlik) her sayısal
+   değer kanıt kaydındaki değerlerle (göreli `1e-4` toleransla) eşleşmeli. Eşleşmeyen →
+   `kaynaksız_değer` bayrağı (kullanıcıya "⚠ kaynaksız" olarak gösterilir).
+5. **Atıfsız iddia kuralı:** Sayısal değer taşıyan bir cümlede en az bir geçerli `[K:...]`
+   atıfı bulunmalı; yoksa `atıfsız_sayısal_iddia` bayrağı.
+6. **Plan seviyesi kuralı:** `trade_plan` içindeki giriş/stop/hedef fiyatları da aynı
+   toleransla kanıt değerleriyle eşleşmeli; `plan_seviyesi_kaynaksız` bayrağı.
+7. İstisnalar (damgalanmaz): tarih/saat parçaları, zaman dilimi etiketleri (`4h`, `30m`),
+   süre ifadeleri ("3 gün"), güven skoru alanına bağlı 0-100 değerleri.
+8. Bayraklar sessizce **düşürülmez**: metin korunur, alan/liste düzeyinde ⚠ olarak işaretlenir
+   ve durum `FLAGGED` olur.
+
+## 6. Günlük kayıt (journal)
+
+Yol: `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` (git'e girmez; `storage/*` ignore edilir).
+
+```json
+{
+  "schema_version": 1,
+  "symbol": "THYAO",
+  "date": "2026-12-10",
+  "generated_at": "2026-12-10T18:05:00+03:00",
+  "status": "OK | FLAGGED | INVALID_RESPONSE | PROVIDER_ERROR",
+  "provider": {"provider_id": "...", "model": "..."},
+  "briefing": { "...doğrulanmış doküman..." },
+  "flags": [ {"code": "...", "field": "...", "detail": "...", "sentence": "..."} ],
+  "digest": { "...kanıt payload'ı (yeniden üretilebilirlik için)..." },
+  "raw_response": "..."
+}
+```
+
+Panel her günü `YYYY-MM-DD` klasöründen okur; `previous_record` ile **dünle fark**
+(yön değişimi, güven farkı) gösterilir. Kayıtlar cihazda kalır; dışarıya gönderilmez.
+
+## 7. Canlı akış (gün sonu)
+
+1. Kullanıcı ~18:00'de (BIST kapanışı sonrası) `financial-dashboard-ai-generate` ile üretimi
+   tetikler veya panelden **Üret** düğmesine basar.
+2. Servis her sembol için workspace'i **kapalı+eksiksiz mumlarla** çalıştırır (mevcut
+   causal disiplin aynen korunur), digest çıkarır, LLM çağrısı yapar, doğrular ve kaydeder.
+3. Kullanıcı panelden (`financial-dashboard-ai`, uvicorn) brifingleri tarar, dünle karşılaştırır.
+
+Periyodik otomatik tetikleme bu sözleşmenin dışındadır; istenirse ayrı bir zamanlayıcı ile
+aynı servis çağrılabilir.
+
+## 8. LLM sağlayıcı soyutlaması
+
+`LLMProvider.complete(system, user, temperature)` arayüzü sağlayıcıdan bağımsızdır.
+Yapılandırma ortam değişkenleriyle verilir:
+
+- `AI_BRIEFING_PROVIDER` — `openai_compatible` (varsayılan) | `scripted`
+- `AI_BRIEFING_BASE_URL` — OpenAI-uyumlu uç nokta (ör. `https://.../v1`)
+- `AI_BRIEFING_API_KEY` — gizli anahtar (koda gömülmez, `.env`/ortamda durur)
+- `AI_BRIEFING_MODEL` — model adı
+
+Farklı sağlayıcılar (ücretsiz/toplu API'ler) aynı arayüze bağlanır; doğrulayıcı her
+sağlayıcı için aynı kuralları uygular.
+
+## 9. Test zorunlulukları
+
+- Digest: alan yalıtımı (bozuk alan brifingi düşürmez), ID/number kaydı, kırpma limitleri.
+- Prompt: kural seti + şema + kanıt JSON eksiksizliği.
+- Validator: geçerli yanıt temiz geçer; uydurma sayı/atıf/plan damgalanır; bozuk JSON reddedilir.
+- Journal: kayıt/okuma/önceki gün mutlak yolu.
+- Servis: scripted sağlayıcıyla uçtan uca kayıt; sağlayıcı hatasında `PROVIDER_ERROR`.
+- Server: sağlık ucu, gün listesi, üretim ucu, Türkçe panel.
+
+## 10. Sürüm
+
+`contract_version = 1`. Kurallardaki değişiklikler bu belgeyle sürümlenir; günlük
+kayıtlarındaki `schema_version` ile eşleşmelidir.

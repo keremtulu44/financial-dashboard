@@ -67,6 +67,32 @@ The full workspace boundary is documented in [Market Analysis Workspace Contract
 
 The analytical domains run continuously and independently. Higher-timeframe context does not disable lower-timeframe calculation or evidence retention. Lower-timeframe evidence cannot create a higher-timeframe structural fact. Weakening and recovery remain distinct states. Ham remains supporting evidence and cannot rewrite Market Structure, S/R, blockers, actions, or position state. Volume remains participation evidence and cannot create or replace BOS/CHoCH. Liquidity, Order Block, FVG and Engulfing retain their native facts; Targeting only composes causally available evidence.
 
+## AI günlük brifing (beta)
+
+Deterministik motorların üzerine eklenen **salt-okunur** bir AI yorum katmanı: gün sonunda
+workspace çıktısını Türkçe, kaynak işaretli brifinge (yön görüşü + işlem planı taslağı +
+riskler) dönüştürür. AI kanıt sistemine yazamaz ve işlem emri üretmez; her sayısal iddia
+doğrulayıcıdan geçer, geçmeyenler "⚠ kaynaksız" damgasıyla işaretlenir. Tam sözleşme:
+[AI Briefing Contract](docs/ai_briefing_contract.md).
+
+```bash
+python -m pip install -e ".[ai]"
+
+# LLM sağlayıcısı (OpenAI-uyumlu uç nokta; ayrıntılar: docs/ai_briefing_contract.md §8)
+export AI_BRIEFING_BASE_URL="https://.../v1"
+export AI_BRIEFING_API_KEY="..."
+export AI_BRIEFING_MODEL="..."
+
+# Gün sonu üretimi (BIST kapanışı sonrası, ~18:00)
+financial-dashboard-ai-generate --symbols THYAO,GARAN
+
+# Sade, mobil uyumlu brifing paneli (Termux dahil)
+financial-dashboard-ai --host 0.0.0.0 --port 8000
+```
+
+Kayıtlar cihazda `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` altında tutulur; panel
+dün/bugün karşılaştırmasını gösterir.
+
 ## Local installation
 
 Python 3.11 or newer is required.
