@@ -41,6 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Virgülle ayrılmış sembol listesi (varsayılan: AI_BRIEFING_SYMBOLS veya BIST-50 çekirdeği)",
     )
     parser.add_argument("--date", default=None, help="Brifing tarihi YYYY-MM-DD (varsayılan: bugün)")
+    parser.add_argument(
+        "--template",
+        default="gunluk_bist",
+        help="Brifing şablonu: gunluk_bist (varsayılan) | risk_kontrolu | hafta_sonu",
+    )
     parser.add_argument("--journal", default=None, help="Günlük kök dizini (varsayılan: storage/ai_briefings)")
     parser.add_argument("--cache", default=None, help="Parquet cache dizini (FINANCIAL_DASHBOARD_CACHE)")
     return parser
@@ -67,8 +72,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     journal = BriefingJournal(args.journal)
     service = BriefingService(provider, journal)
 
-    print(f"{len(symbols)} sembol için gün sonu brifingi üretiliyor...")
-    records = service.generate_many(symbols, day=args.date)
+    print(f"{len(symbols)} sembol için gün sonu brifingi üretiliyor (şablon: {args.template})...")
+    try:
+        records = service.generate_many(symbols, day=args.date, template=args.template)
+    except ValueError as error:
+        print(f"Şablon hatası: {error}", file=sys.stderr)
+        return 2
     for record in records:
         status = record.get("status", "?")
         symbol = record.get("symbol", "?")

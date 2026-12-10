@@ -31,12 +31,13 @@ Gün sonunda (BIST seansı kapanışı sonrası, kullanıcı tetiklediğinde) bi
 | Bileşen | Dosya | Görev |
 | --- | --- | --- |
 | Digest | `digest.py` | `MarketAnalysisWorkspace` → `BriefingDigest` (JSON payload + `EvidenceRegistry`) |
-| Prompt | `prompt.py` | Türkçe sistem+görev promptu (kural seti, JSON şeması) |
+| Prompt | `prompt.py` | Türkçe sistem+görev promptu (kural seti, kalibrasyon tablosu, yön karar ağacı, biçim örneği) |
+| Şablonlar | `templates/*.md` | Brifing türü becerileri: `gunluk_bist`, `risk_kontrolu`, `hafta_sonu` |
 | Sağlayıcı | `provider.py` | `LLMProvider` protokolü; OpenAI-uyumlu HTTP; scripted (test) |
 | Doğrulayıcı | `validator.py` | Yanıtın kanıt kaydıyla karşılaştırılması, ⚠ bayraklar |
 | Günlük | `journal.py` | Cihaz içi kayıt: `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` |
 | Servis | `service.py` | Orkestra: digest → prompt → LLM → doğrulama → günlük |
-| Panel | `server.py` | FastAPI/uvicorn; sade, mobil uyumlu brifing paneli |
+| Panel | `server.py` | FastAPI/uvicorn; seviye haritası, güven göstergesi, yön geçmişi, dün/bugün farkı |
 | CLI | `run.py` | `financial-dashboard-ai-generate` ile toplu gün sonu üretimi |
 
 ## 4. Kanıt kimlikleri (Evidence ID)
@@ -56,6 +57,23 @@ Her kanıt kaydı benzersiz bir kimlik taşır ve `[K:KIMLIK]` biçiminde atıf 
 - `SEM/obj/{identity}`, `SEM/zone/{identity}`, `SEM/conf/{identity}` — anlamsal hedefleme
 
 Kimlikler günlük kayda da gömülür; brifing metni ile kanıt arasında izlenebilirlik sağlanır.
+
+## 4.1 Brifing şablonları (beceriler)
+
+Her brifing türü `src/financial_dashboard/ai_briefing/templates/` altındaki bir Markdown
+dosyasıyla tanımlanır ve sistem promptuna ek talimat olarak eklenir:
+
+- `gunluk_bist` (varsayılan): günün yapı hikâyesi, yön görüşü, plan taslağı, yarına bakış
+- `risk_kontrolu`: çatışma/likidite riskleri, pozisyon bozma koşulları, kanıt zayıflıkları
+- `hafta_sonu`: haftanın hikâyesi, kapanış fotoğrafı, iki senaryolu haftaya bakış
+
+Şablon adı günlük kaydına (`template` alanı) yazılır; CLI'da `--template`, API'de
+`template` gövde alanı, panelde açılır liste ile seçilir. Bilinmeyen şablon adı
+`ValueError` ile reddedilir.
+
+Prompt kalitesi sözleşmesel beklentidir: sistem promptu en azından güven kalibrasyon
+tablosunu (0-20 … 81-100), yön karar yardımını (LONG/SHORT/NEUTRAL koşulları), alan yazım
+rehberini ve doğru/yanlış biçim örneğini içermelidir.
 
 ## 5. Doğrulama kuralları (validator)
 
@@ -98,6 +116,16 @@ Yol: `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` (git'e girmez; `storage/*` ig
 
 Panel her günü `YYYY-MM-DD` klasöründen okur; `previous_record` ile **dünle fark**
 (yön değişimi, güven farkı) gösterilir. Kayıtlar cihazda kalır; dışarıya gönderilmez.
+
+Panel görsel bileşenleri (hepsi sunucu bağımsız, saf SVG/JS):
+
+- **Fiyat seviye haritası**: giriş bölgesi, stop, hedefler, destek/direnç bölgeleri ve
+  hedef kümeleri tek eksende; değerler yalnızca digest/plan verisinden çizilir
+- **Güven göstergesi**: 0-100 halka gösterge (kalibrasyon aralıklarına göre renkli)
+- **Yön günlükleri şeridi**: son 10 günün yönü (renk) ve güveni (yükseklik)
+- **Denetim uyarıları**: ⚠ bayrakları kod türüne göre renklendirilir (`bilinmeyen_atıf`
+  ve `geçersiz_json` kırmızı, `kaynaksız_değer` amber)
+- **Şablon seçici** ve `GET /api/history/{symbol}` ile çok günlük özet serisi
 
 ## 7. Canlı akış (gün sonu)
 

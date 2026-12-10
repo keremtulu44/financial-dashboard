@@ -86,12 +86,16 @@ export AI_BRIEFING_MODEL="..."
 # Gün sonu üretimi (BIST kapanışı sonrası, ~18:00)
 financial-dashboard-ai-generate --symbols THYAO,GARAN
 
+# Brifing türü seçimi: gunluk_bist (varsayılan) | risk_kontrolu | hafta_sonu
+financial-dashboard-ai-generate --symbols THYAO --template risk_kontrolu
+
 # Sade, mobil uyumlu brifing paneli (Termux dahil)
 financial-dashboard-ai --host 0.0.0.0 --port 8000
 ```
 
-Kayıtlar cihazda `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` altında tutulur; panel
-dün/bugün karşılaştırmasını gösterir.
+Kayıtlar cihazda `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` altında tutulur; panelde
+fiyat seviye haritası, güven göstergesi, yön günlükleri şeridi ve dün/bugün karşılaştırması
+gösterilir.
 
 ## Local installation
 

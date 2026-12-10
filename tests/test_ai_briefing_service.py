@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from _ai_briefing_test_data import make_fake_workspace
 from financial_dashboard.ai_briefing.digest import build_digest
 from financial_dashboard.ai_briefing.journal import BriefingJournal
@@ -36,10 +38,28 @@ def test_generate_from_digest_saves_valid_record(tmp_path) -> None:
 
     assert record["status"] == STATUS_OK
     assert record["briefing"]["direction"] == "LONG"
+    assert record["template"] == "gunluk_bist"
     saved = journal.load("2026-12-10", "THYAO")
     assert saved is not None
     assert saved["provider"]["provider_id"] == "scripted"
     assert saved["digest"]["symbol"] == "THYAO"
+
+
+def test_generate_records_selected_template(tmp_path) -> None:
+    service, journal = make_service(tmp_path, [make_response()])
+    record = service.generate_from_digest(
+        build_digest(make_fake_workspace()), day="2026-12-10", template="hafta_sonu"
+    )
+    assert record["template"] == "hafta_sonu"
+    assert journal.load("2026-12-10", "THYAO")["template"] == "hafta_sonu"
+
+
+def test_generate_rejects_unknown_template(tmp_path) -> None:
+    service, _ = make_service(tmp_path, [make_response()])
+    with pytest.raises(ValueError):
+        service.generate_from_digest(
+            build_digest(make_fake_workspace()), day="2026-12-10", template="uydurma"
+        )
 
 
 def test_generate_flags_unsourced_response(tmp_path) -> None:

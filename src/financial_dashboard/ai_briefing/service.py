@@ -19,7 +19,7 @@ from financial_dashboard.ai_briefing.models import (
     BriefingDigest,
     FLAG_PROVIDER_ERROR,
 )
-from financial_dashboard.ai_briefing.prompt import build_prompt
+from financial_dashboard.ai_briefing.prompt import DEFAULT_TEMPLATE, build_prompt, load_template
 from financial_dashboard.ai_briefing.provider import LLMProvider, ProviderError
 from financial_dashboard.ai_briefing.validator import validate_briefing
 
@@ -63,7 +63,13 @@ class BriefingService:
 
     # -- üretim ---------------------------------------------------------
 
-    def generate_from_digest(self, digest: BriefingDigest, *, day: str | _date | None = None) -> dict[str, Any]:
+    def generate_from_digest(
+        self,
+        digest: BriefingDigest,
+        *,
+        day: str | _date | None = None,
+        template: str = DEFAULT_TEMPLATE,
+    ) -> dict[str, Any]:
         """Kanıt paketinden brifing üretir, doğrular ve günlüğe yazar."""
 
         date_text = normalize_date(day)
@@ -73,6 +79,7 @@ class BriefingService:
             "symbol": normalize_symbol(digest.symbol),
             "date": date_text,
             "generated_at": generated_at,
+            "template": template,
             "provider": {
                 "provider_id": getattr(self.provider, "provider_id", "unknown"),
                 "model": getattr(self.provider, "model", "unknown"),
@@ -80,7 +87,7 @@ class BriefingService:
             "digest": digest.payload,
         }
 
-        system_prompt, user_prompt = build_prompt(digest)
+        system_prompt, user_prompt = build_prompt(digest, template=template)
         try:
             response = self.provider.complete(
                 system=system_prompt, user=user_prompt, temperature=self.temperature
@@ -113,20 +120,32 @@ class BriefingService:
         self.journal.save(record)
         return record
 
-    def generate(self, symbol: str, *, day: str | _date | None = None) -> dict[str, Any]:
+    def generate(
+        self,
+        symbol: str,
+        *,
+        day: str | _date | None = None,
+        template: str = DEFAULT_TEMPLATE,
+    ) -> dict[str, Any]:
         """Sembol için workspace replay'ından brifing üretir."""
 
         workspace = self.workspace_factory(symbol)
         digest = build_digest(workspace)
-        return self.generate_from_digest(digest, day=day)
+        return self.generate_from_digest(digest, day=day, template=template)
 
     def generate_many(
-        self, symbols: list[str] | tuple[str, ...], *, day: str | _date | None = None
+        self,
+        symbols: list[str] | tuple[str, ...],
+        *,
+        day: str | _date | None = None,
+        template: str = DEFAULT_TEMPLATE,
     ) -> list[dict[str, Any]]:
+        # Şablon hatası toplu üretimde sembol başına değil, baştan yükselmeli.
+        load_template(template)
         records: list[dict[str, Any]] = []
         for symbol in symbols:
             try:
-                records.append(self.generate(symbol, day=day))
+                records.append(self.generate(symbol, day=day, template=template))
             except Exception as error:  # sembol başına izolasyon: toplu üretim durmaz
                 records.append(
                     {
