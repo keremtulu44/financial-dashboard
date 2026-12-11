@@ -111,11 +111,17 @@ python scripts/mock_apiwrapper.py --port 9010      # sahte ApiWrapper (OpenAI-uy
 ```bash
 bash scripts/termux_setup.sh          # tam mod: pipeline + üretim + panel
 bash scripts/termux_setup.sh panel    # yalnızca panel (hafif, pandas gerekmez)
+
+# Günlük akşam rutini (tek komut: tazele → tara → AI brifing → panel):
+bash scripts/gun_sonu.sh
 ```
 
 Script `python` + `git` kurar, venv açar, bağımlılıkları yükler ve `.env`
-şablonunu yerleştirelinir. Panel modunda üretim yapılamaz; üretim PC'de yapılıp
+şablonunu yerleştirir. Panel modunda üretim yapılamaz; üretim PC'de yapılıp
 `storage/ai_briefings` klasörü telefona kopyalanır.
+
+**Adım adım tam rehber** (kurulum → yapılandırma → günlük kullanım → sorun
+giderme): [docs/termux_kurulum.md](docs/termux_kurulum.md)
 
 Kayıtlar cihazda `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` altında tutulur; panelde
 fiyat seviye haritası, güven göstergesi, yön günlükleri şeridi ve dün/bugün karşılaştırması

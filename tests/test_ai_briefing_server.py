@@ -127,6 +127,25 @@ def test_generate_accepts_singular_symbol(tmp_path) -> None:
     assert [record["symbol"] for record in body["records"]] == ["THYAO"]
 
 
+def test_generate_environment_error_returns_clean_503(tmp_path) -> None:
+    """İzole edilemeyen ortam hataları (panel modu vb.) temiz JSON 503'e dönüşmeli; ham iz fırlatmamalı."""
+
+    from financial_dashboard.ai_briefing.provider import ScriptedProvider
+    from financial_dashboard.ai_briefing.service import BriefingService
+
+    journal = BriefingJournal(tmp_path / "journal")
+    service = BriefingService(ScriptedProvider(responses=()), journal)
+
+    def boom(*args, **kwargs):
+        raise ImportError("No module named 'pandas'")
+
+    service.generate_many = boom  # type: ignore[method-assign]
+    client = TestClient(create_app(journal=journal, service=service, symbols=["THYAO"]))
+    response = client.post("/api/generate", json={"symbol": "THYAO"})
+    assert response.status_code == 503
+    assert "pandas" in response.json()["detail"]
+
+
 def test_generate_rejects_unknown_template(tmp_path) -> None:
     client = make_client(tmp_path)
     response = client.post("/api/generate", json={"template": "uydurma"})

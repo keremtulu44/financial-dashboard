@@ -156,6 +156,8 @@ belgelere/commit'lere yazılmaz.
 | `AI_BRIEFING_API_KEY` | Bearer anahtar | — (zorunlu) |
 | `AI_BRIEFING_MODEL` | Model adı | `apiwrapper` için `fleet` |
 | `AI_BRIEFING_MAX_TOKENS` | İstek başına azami çıktı tokenı | `8192` |
+| `AI_BRIEFING_SYMBOLS` | Türetim/tarama için varsayılan sembol listesi (virgülle) | BIST-50 çekirdeği |
+| `FINANCIAL_DASHBOARD_CACHE` | Parquet cache dizini | `data/cache` |
 
 ### 8.1 ApiWrapper eşlemesi
 

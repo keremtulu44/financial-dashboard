@@ -511,6 +511,17 @@ def create_app(
             records = service.generate_many(symbols_to_run, day=date_text, template=template)
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
+        except Exception as error:  # panel modu (pandas yok) vb. çalışma ortamı hataları
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Üretim çalıştırılamadı: "
+                    f"{error}. Panel kurulumunda üretim yapılamaz; tam kurulum "
+                    "(bash scripts/termux_setup.sh) veya PC'de üretim yapılıp "
+                    "storage/ai_briefings klasörünü kopyalayın "
+                    "(docs/termux_kurulum.md)."
+                ),
+            ) from error
         return JSONResponse({"date": date_text, "template": template, "records": records})
 
     return app
