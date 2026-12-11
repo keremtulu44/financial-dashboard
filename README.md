@@ -67,6 +67,66 @@ The full workspace boundary is documented in [Market Analysis Workspace Contract
 
 The analytical domains run continuously and independently. Higher-timeframe context does not disable lower-timeframe calculation or evidence retention. Lower-timeframe evidence cannot create a higher-timeframe structural fact. Weakening and recovery remain distinct states. Ham remains supporting evidence and cannot rewrite Market Structure, S/R, blockers, actions, or position state. Volume remains participation evidence and cannot create or replace BOS/CHoCH. Liquidity, Order Block, FVG and Engulfing retain their native facts; Targeting only composes causally available evidence.
 
+## AI günlük brifing (beta)
+
+Deterministik motorların üzerine eklenen **salt-okunur** bir AI yorum katmanı: gün sonunda
+workspace çıktısını Türkçe, kaynak işaretli brifinge (yön görüşü + işlem planı taslağı +
+riskler) dönüştürür. AI kanıt sistemine yazamaz ve işlem emri üretmez; her sayısal iddia
+doğrulayıcıdan geçer, geçmeyenler "⚠ kaynaksız" damgasıyla işaretlenir. Tam sözleşme:
+[AI Briefing Contract](docs/ai_briefing_contract.md).
+
+```bash
+python -m pip install -e ".[ai]"
+
+# LLM sağlayıcısı: anahtarları .env dosyasına yazın (kabuk değişkenleri de olur)
+cp .env.example .env && nano .env
+#   AI_BRIEFING_PROVIDER=apiwrapper
+#   AI_BRIEFING_BASE_URL=https://<SUNUCU-ADRESINIZ>/v1
+#   AI_BRIEFING_API_KEY=<APIWRAPPER_API_KEY>     # asla belgeye/sohbete yazmayın
+#   AI_BRIEFING_MODEL=deep                       # deep | fleet | fast | code
+
+# Gün sonu üretimi (BIST kapanışı sonrası, ~18:00)
+financial-dashboard-ai-generate --symbols THYAO,GARAN
+
+# ÖNERİLEN: tarama hunisi — önce süzgeç, sonra AI (kota dostu)
+# mumları tazele → domainleri çalıştır → anlamlı 15-20 sembolü ayıkla → AI brifingi
+financial-dashboard-ai-scan --refresh --top 18 --min-score 45
+
+# Brifing türü seçimi: gunluk_bist (varsayılan) | risk_kontrolu | hafta_sonu
+financial-dashboard-ai-generate --symbols THYAO --template risk_kontrolu
+
+# Sade, mobil uyumlu brifing paneli (Termux dahil)
+financial-dashboard-ai --host 0.0.0.0 --port 8000
+
+# Çevrimdışı uçtan uca simülasyon (ağ yokken, canlı akışın birebir provası):
+python scripts/seed_synthetic_cache.py --days 65   # data/cache'e sentetik BIST verisi
+python scripts/mock_apiwrapper.py --port 9010      # sahte ApiWrapper (OpenAI-uyumlu)
+# .env içinde AI_BRIEFING_BASE_URL=http://127.0.0.1:9010/v1 iken yukarıdaki komutlar
+# gerçek akışı uçtan uca çalıştırır (HTTP → yanıt → doğrulama → kayıt → panel);
+# gerçek sunucu bilgilerinizi yazdığınızda aynı komutlar ApiWrapper'a gider.
+```
+
+### Termux kurulumu (Android)
+
+```bash
+bash scripts/termux_setup.sh          # tam mod: pipeline + üretim + panel
+bash scripts/termux_setup.sh panel    # yalnızca panel (hafif, pandas gerekmez)
+
+# Günlük akşam rutini (tek komut: tazele → tara → AI brifing → panel):
+bash scripts/gun_sonu.sh
+```
+
+Script `python` + `git` kurar, venv açar, bağımlılıkları yükler ve `.env`
+şablonunu yerleştirir. Panel modunda üretim yapılamaz; üretim PC'de yapılıp
+`storage/ai_briefings` klasörü telefona kopyalanır.
+
+**Adım adım tam rehber** (kurulum → yapılandırma → günlük kullanım → sorun
+giderme): [docs/termux_kurulum.md](docs/termux_kurulum.md)
+
+Kayıtlar cihazda `storage/ai_briefings/YYYY-MM-DD/SYMBOL.json` altında tutulur; panelde
+fiyat seviye haritası, güven göstergesi, yön günlükleri şeridi ve dün/bugün karşılaştırması
+gösterilir.
+
 ## Local installation
 
 Python 3.11 or newer is required.
