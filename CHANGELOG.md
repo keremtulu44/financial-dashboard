@@ -38,3 +38,20 @@ its current shape at `0.1.0`.
 - `.env.example` now documents the real configuration surface
   (`FINANCIAL_DASHBOARD_CACHE`, live-refresh credential notes) instead of an
   unused `MARKET_DATA_API_KEY` placeholder.
+
+### Fixed
+
+- Targeting chart layers no longer collide the cluster envelope annotation with
+  the Liquidity-anchor line annotation when the anchor sits on the envelope
+  edge; the anchor price is now part of the cluster annotation text and the
+  anchor line renders without its own label. `LIQUIDITY_TARGET` and
+  `TECHNICAL_ZONE` clusters use distinct fill/line colors.
+- Semantic targeting evidence tables (objectives, reaction zones) keep their
+  column contract when empty instead of rendering column-less frames.
+
+### Tests
+
+- Added `1_Target_Replay` page AppTest coverage: default minimum-bar gate,
+  replay execution, timeline rendering, and metric vocabulary.
+- Added main-page AppTest coverage for the opt-in watchlist summary tab and
+  multi-symbol watchlist view-model tests.

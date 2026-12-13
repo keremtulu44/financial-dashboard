@@ -69,6 +69,17 @@ def semantic_targeting_summary_values(snapshot: SemanticTargetingSnapshot) -> di
     }
 
 
+_OBJECTIVE_COLUMNS = (
+    "Objective", "Kind", "Side", "Low", "High", "Anchor", "Scope", "TF",
+    "State", "Origin event", "Origin time", "Confirmed at", "Available at",
+)
+
+_REACTION_COLUMNS = (
+    "Reaction", "Kind", "Location", "Behavior", "Low", "High", "Roles", "TF",
+    "State", "Origin event", "Origin time", "Confirmed at", "Available at",
+)
+
+
 def objectives_frame(snapshot: SemanticTargetingSnapshot) -> pd.DataFrame:
     rows = []
     for objective in snapshot.objectives:
@@ -90,7 +101,7 @@ def objectives_frame(snapshot: SemanticTargetingSnapshot) -> pd.DataFrame:
                 "Available at": source.available_at,
             }
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=_OBJECTIVE_COLUMNS)
 
 
 def reaction_zones_frame(snapshot: SemanticTargetingSnapshot) -> pd.DataFrame:
@@ -114,7 +125,7 @@ def reaction_zones_frame(snapshot: SemanticTargetingSnapshot) -> pd.DataFrame:
                 "Available at": source.available_at,
             }
         )
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows, columns=_REACTION_COLUMNS)
 
 
 def confirmations_frame(snapshot: SemanticTargetingSnapshot) -> pd.DataFrame:

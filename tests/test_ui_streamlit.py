@@ -24,6 +24,14 @@ VOLATILITY_PAGE_PATH = (
     / "pages"
     / "3_Volatility.py"
 )
+TARGET_REPLAY_PAGE_PATH = (
+    Path(__file__).parents[1]
+    / "src"
+    / "financial_dashboard"
+    / "ui"
+    / "pages"
+    / "1_Target_Replay.py"
+)
 
 
 def test_streamlit_app_smoke_renders_workspace_without_decision_actions(
@@ -192,6 +200,56 @@ def test_streamlit_app_watchlist_tab_renders_descriptive_cross_symbol_summary(
         "Semantic Targeting",
     )
     assert set(detail_frame["Status"]) == {"READY"}
+
+
+def test_target_replay_page_runs_replay_and_renders_descriptive_diagnostics(
+    tmp_path, monkeypatch
+) -> None:
+    make_multi_symbol_store(tmp_path)
+    monkeypatch.setenv("FINANCIAL_DASHBOARD_CACHE", str(tmp_path))
+
+    app = AppTest.from_file(str(TARGET_REPLAY_PAGE_PATH), default_timeout=900).run()
+    assert not app.exception
+    # Default minimum-bars gate keeps the page informative instead of crashing.
+    assert any(
+        "replay henüz çalıştırılmadı" in info.value for info in app.info
+    )
+
+    next(
+        number for number in app.number_input if number.label == "Minimum causal bars / TF"
+    ).set_value(5)
+    next(
+        number for number in app.number_input if number.label == "Replay step"
+    ).set_value(6)
+    app.run(timeout=300)
+
+    next(button for button in app.button if button.label == "Replay'i çalıştır").click()
+    app.run(timeout=900)
+    assert not app.exception
+
+    timeline = next(
+        dataframe
+        for dataframe in app.dataframe
+        if dataframe.value is not None and len(dataframe.value) > 0 and "Available at" in dataframe.value.columns
+    )
+    assert len(timeline.value) == 10
+    metric_labels = {metric.label for metric in app.metric}
+    if metric_labels:
+        assert metric_labels <= {
+            "Overall (secondary)",
+            "Upside state",
+            "Downside state",
+            "Nearest upside objective",
+            "Nearest downside objective",
+            "Reaction zones",
+            "Confirmations",
+            "Nearest upside",
+            "Nearest downside",
+            "Highest confluence upside",
+            "Highest confluence downside",
+        }
+    rendered_text = " ".join(caption.value for caption in app.caption).lower()
+    assert "işlem" in rendered_text or "öneri" in rendered_text
 
 
 def test_stabil_support_page_renders_typed_lifecycle_without_trading_authority(
