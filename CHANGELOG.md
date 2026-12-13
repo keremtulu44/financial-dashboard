@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+semantic versioning.
+
+The baseline workspace behaviour (deterministic OHLCV cache, causal evidence
+discipline, Three-Domain observer, Ham/Volume/Stabil Support/Liquidity/Order
+Block/FVG-Engulfing domains, TargetEvidence clustering, Streamlit inspection
+UI) is documented in `docs/market_analysis_workspace_contract.md` and reached
+its current shape at `0.1.0`.
+
+## [Unreleased]
+
+### Added
+
+- Watchlist batch replay CLI: run the full `MarketAnalysisWorkspace` across
+  many cached symbols and archive one descriptive summary row per symbol/run
+  (JSONL archive + console table), without introducing any decision authority.
+- Watchlist refresh CLI: incremental right-edge cache refresh per symbol and
+  timeframe (Yahoo daily; TradingView intraday when the optional `live` extra
+  is installed), with cache-only validation mode and a dry-run report.
+
+### Changed
+
+- `daily_context.py` weekly resampling uses `Series.dt.day_of_week` instead of
+  the deprecated `Series.dt.weekday` (removes the pandas 4 deprecation warning).
+- `.env.example` now documents the real configuration surface
+  (`FINANCIAL_DASHBOARD_CACHE`, live-refresh credential notes) instead of an
+  unused `MARKET_DATA_API_KEY` placeholder.

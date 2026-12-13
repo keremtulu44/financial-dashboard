@@ -48,7 +48,7 @@ def resample_daily_to_weekly(
         localized = localized.dt.tz_convert(timezone)
     work["timestamp"] = localized
     day = localized.dt.normalize()
-    work["week_start"] = day - pd.to_timedelta(localized.dt.weekday, unit="D")
+    work["week_start"] = day - pd.to_timedelta(localized.dt.day_of_week, unit="D")
 
     as_of_ts = pd.Timestamp(as_of)
     if as_of_ts.tzinfo is None:
