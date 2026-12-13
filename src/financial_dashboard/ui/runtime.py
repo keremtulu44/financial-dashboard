@@ -27,6 +27,10 @@ from financial_dashboard.volume_mtf_replay import (
     VolumeMTFEvidenceReplay,
     VolumeMTFEvidenceReplayRunner,
 )
+from financial_dashboard.watchlist_replay import (
+    WatchlistSymbolSummary,
+    build_watchlist_summaries,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,3 +278,20 @@ def cache_fingerprint(
         else:
             fingerprint.append((timeframe, -1, -1))
     return tuple(fingerprint)
+
+
+def watchlist_summaries_from_cache(
+    cache_root: str | Path,
+    *,
+    symbols: tuple[str, ...],
+    timeframes: tuple[str, ...] = ANALYSIS_TIMEFRAMES,
+    pattern_profile: str | None = None,
+) -> list[WatchlistSymbolSummary]:
+    """Replay the full workspace per watchlist symbol and condense each to one row."""
+
+    return build_watchlist_summaries(
+        Path(cache_root).expanduser(),
+        list(symbols),
+        timeframes=_normalized_timeframes(timeframes),
+        pattern_profile=pattern_profile,
+    )
