@@ -6,8 +6,10 @@ from pathlib import Path
 import streamlit as st
 
 from financial_dashboard.analysis_config import ANALYSIS_TIMEFRAMES
+from financial_dashboard.data.parquet_store import ParquetOHLCVStore
 from financial_dashboard.engines.market_structure_state import EVENT_BOS, EVENT_CHOCH
 from financial_dashboard.engines.pattern_compression_core import PROFILE_VALUES
+from financial_dashboard.ui.visuals import chip, inject_css, sparkline_color, sparkline_svg, symbol_card
 from financial_dashboard.ui.charts import make_market_figure
 from financial_dashboard.ui.runtime import (
     cache_fingerprint,
@@ -47,6 +49,7 @@ from financial_dashboard.ui.view_models import (
     zones_frame,
 )
 from financial_dashboard.ui.watchlist_view_models import (
+    target_distance_figure,
     watchlist_domain_status_frame,
     watchlist_summary_frame,
 )
@@ -75,6 +78,7 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+inject_css()
 
 
 @st.cache_data(show_spinner=False)
@@ -201,6 +205,16 @@ def main() -> None:
         icon="🔎",
     )
 
+    with st.expander("Nasıl okunur? (3 adım)", expanded=False):
+        st.markdown(
+            "1. **Observer state** — tüm bağımsız domain'lerin birleşik tanımlayıcı "
+            "görünümü; karar değil, fotoğraftır.\n"
+            "2. **MTF matrisi ve grafik** — beş zaman diliminde yön/konum; eksik "
+            "zaman dilimi nötr sayılmaz.\n"
+            "3. **Watchlist sekmesi** — cache'teki tüm semboller için tek satırlık "
+            "özet; hedef kümesi mesafeleri tanımlayıcıdır."
+        )
+
     if not symbol:
         _show_empty_state(cache_root)
         st.stop()
@@ -279,6 +293,17 @@ def main() -> None:
     for column, (label, value) in zip(st.columns(6), metric_specs, strict=True):
         column.metric(label, value)
 
+    st.markdown(
+        '<div class="fd-hero">'
+        f"{chip(values['MTF pressure'])}"
+        f"{chip(values['Recovery evidence'])}"
+        f"{chip(values['Location'])}"
+        f"{chip(values['Observer state'])}"
+        f'<span class="fd-subtle" style="margin-left:.35rem">{workspace.symbol} · '
+        f"as-of {result.observation.as_of}</span></div>",
+        unsafe_allow_html=True,
+    )
+
     (
         overview_tab,
         chart_tab,
@@ -304,12 +329,6 @@ def main() -> None:
     )
 
     with overview_tab:
-        st.subheader("Domain durumu")
-        st.dataframe(
-            workspace_domain_status_frame(workspace),
-            width="stretch",
-            hide_index=True,
-        )
         st.subheader("Bağımsız MTF matrisi")
         st.caption(
             "Beş temel zaman dilimi görünür kalır. Eksik veri nötr görüş değildir."
@@ -319,12 +338,18 @@ def main() -> None:
             width="stretch",
             hide_index=True,
         )
-        st.subheader("Observer gerçekleri")
-        facts = observer_facts_frame(result)
-        if facts.empty:
-            st.info("Bu replay kesitinde ek gerilim veya açıklama gerçeği yok.")
-        else:
-            st.dataframe(facts, width="stretch", hide_index=True)
+        with st.expander("Domain durumu (ayrıntı)", expanded=False):
+            st.dataframe(
+                workspace_domain_status_frame(workspace),
+                width="stretch",
+                hide_index=True,
+            )
+        with st.expander("Observer gerçekleri", expanded=False):
+            facts = observer_facts_frame(result)
+            if facts.empty:
+                st.info("Bu replay kesitinde ek gerilim veya açıklama gerçeği yok.")
+            else:
+                st.dataframe(facts, width="stretch", hide_index=True)
 
     with chart_tab:
         left, middle, right = st.columns((1.1, 2.2, 1.2))
@@ -684,27 +709,56 @@ def main() -> None:
                         f"Watchlist özeti hesaplanamadı: {type(error).__name__}: {error}"
                     )
                 else:
-                    st.dataframe(
-                        watchlist_summary_frame(summaries),
-                        width="stretch",
-                        hide_index=True,
+                    daily_closes: dict[str, list[float]] = {}
+                    store = ParquetOHLCVStore(cache_root)
+                    for summary in summaries:
+                        closes_frame = store.load(summary.symbol, "1d")
+                        daily_closes[summary.symbol] = (
+                            [] if closes_frame.empty else [float(value) for value in closes_frame["close"].tail(40)]
+                        )
+
+                    cards = "".join(
+                        symbol_card(
+                            summary,
+                            sparkline_svg(
+                                daily_closes.get(summary.symbol, []),
+                                color=sparkline_color(daily_closes.get(summary.symbol, [])),
+                            ),
+                        )
+                        for summary in summaries
                     )
-                    detail_symbol = st.selectbox(
-                        "Domain durumu detayı",
-                        [summary.symbol for summary in summaries],
-                        key="watchlist_detail_symbol",
-                    )
-                    chosen = next(
-                        summary for summary in summaries if summary.symbol == detail_symbol
-                    )
-                    if chosen.is_ready:
+                    st.markdown(f'<div class="fd-grid">{cards}</div>', unsafe_allow_html=True)
+
+                    distance_figure = target_distance_figure(summaries)
+                    if distance_figure is not None:
+                        st.plotly_chart(
+                            distance_figure,
+                            width="stretch",
+                            config={"displayModeBar": False},
+                        )
+
+                    with st.expander("Tablo ve domain durumu detayı", expanded=False):
                         st.dataframe(
-                            watchlist_domain_status_frame(chosen),
+                            watchlist_summary_frame(summaries),
                             width="stretch",
                             hide_index=True,
                         )
-                    else:
-                        st.error(chosen.replay_error or "Replay hatası bilinmiyor.")
+                        detail_symbol = st.selectbox(
+                            "Domain durumu detayı",
+                            [summary.symbol for summary in summaries],
+                            key="watchlist_detail_symbol",
+                        )
+                        chosen = next(
+                            summary for summary in summaries if summary.symbol == detail_symbol
+                        )
+                        if chosen.is_ready:
+                            st.dataframe(
+                                watchlist_domain_status_frame(chosen),
+                                width="stretch",
+                                hide_index=True,
+                            )
+                        else:
+                            st.error(chosen.replay_error or "Replay hatası bilinmiyor.")
 
     with diagnostics_tab:
         st.subheader("Workspace domain health")

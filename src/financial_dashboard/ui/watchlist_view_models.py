@@ -1,13 +1,14 @@
 """Watchlist inspection view models.
 
-Pure adapters from ``WatchlistSymbolSummary`` rows to inspection tables. They
-mirror the workspace view-model conventions: descriptive text only, no derived
-judgement, and errors preserved as data.
+Pure adapters from ``WatchlistSymbolSummary`` rows to inspection tables and one
+distance figure. They mirror the workspace view-model conventions: descriptive
+text only, no derived judgement, and errors preserved as data.
 """
 
 from __future__ import annotations
 
 import pandas as pd
+import plotly.graph_objects as go
 
 from financial_dashboard.watchlist_replay import WatchlistSymbolSummary
 
@@ -94,7 +95,59 @@ def watchlist_domain_status_frame(summary: WatchlistSymbolSummary) -> pd.DataFra
     return pd.DataFrame(rows, columns=("Domain", "Status", "Error"))
 
 
+def target_distance_figure(summaries: list[WatchlistSymbolSummary]) -> go.Figure | None:
+    """Horizontal distance bars for symbols with at least one nearest cluster.
+
+    Bars show the descriptive percent distance of the nearest upside/downside
+    target cluster per ready symbol. Symbols without clusters are omitted.
+    """
+
+    ready = [
+        summary
+        for summary in summaries
+        if summary.is_ready and (summary.nearest_upside is not None or summary.nearest_downside is not None)
+    ]
+    if not ready:
+        return None
+    ready = list(reversed(ready))
+    symbols = [summary.symbol for summary in ready]
+    upside = [
+        round(summary.nearest_upside.distance_percent, 2) if summary.nearest_upside is not None else None
+        for summary in ready
+    ]
+    downside = [
+        round(summary.nearest_downside.distance_percent, 2) if summary.nearest_downside is not None else None
+        for summary in ready
+    ]
+    figure = go.Figure()
+    figure.add_bar(
+        y=symbols,
+        x=upside,
+        name="En yakın yukarı küme %",
+        orientation="h",
+        marker={"color": "#2ea043"},
+    )
+    figure.add_bar(
+        y=symbols,
+        x=downside,
+        name="En yakın aşağı küme %",
+        orientation="h",
+        marker={"color": "#da3633"},
+    )
+    figure.update_layout(
+        barmode="group",
+        title={"text": "En yakın hedef kümesi mesafeleri (%) · tanımlayıcı", "x": 0.01},
+        height=max(360, 26 * len(symbols) + 160),
+        margin={"l": 10, "r": 10, "t": 42, "b": 10},
+        template="plotly_white",
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.0, "x": 0},
+    )
+    figure.update_xaxes(title_text="% mesafe")
+    return figure
+
+
 __all__ = [
+    "target_distance_figure",
     "watchlist_domain_status_frame",
     "watchlist_summary_frame",
 ]

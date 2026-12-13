@@ -5,6 +5,8 @@ from typing import Iterable
 import pandas as pd
 import plotly.graph_objects as go
 
+from .axis import add_hrect_on_price_axis
+
 from financial_dashboard.three_domain_replay import ThreeDomainReplayResult
 
 
@@ -61,7 +63,8 @@ def add_location_layers(
         for cluster in result.location.confluence:
             if not selected_zone_set.intersection(cluster.timeframes):
                 continue
-            figure.add_hrect(
+            add_hrect_on_price_axis(
+                figure,
                 y0=cluster.envelope_low,
                 y1=cluster.envelope_high,
                 fillcolor="rgba(210, 153, 34, 0.09)",
@@ -80,7 +83,8 @@ def add_location_layers(
                 continue
             if conflict.overlap_low is None or conflict.overlap_high is None:
                 continue
-            figure.add_hrect(
+            add_hrect_on_price_axis(
+                figure,
                 y0=conflict.overlap_low,
                 y1=conflict.overlap_high,
                 fillcolor="rgba(163, 113, 247, 0.09)",

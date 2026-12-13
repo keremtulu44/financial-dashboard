@@ -68,7 +68,11 @@ def test_streamlit_app_smoke_renders_workspace_without_decision_actions(
 
     overview_tab = next(tab for tab in app.tabs if tab.label == "Genel görünüm")
     assert len(overview_tab.dataframe) >= 2
-    domain_health = overview_tab.dataframe[0].value
+    domain_health = next(
+        dataframe.value
+        for dataframe in overview_tab.dataframe
+        if dataframe.value is not None and "Domain" in dataframe.value.columns
+    )
     assert tuple(domain_health["Domain"]) == (
         "Observer foundation",
         "Ham evidence",
@@ -176,8 +180,13 @@ def test_streamlit_app_watchlist_tab_renders_descriptive_cross_symbol_summary(
     assert not app.exception
 
     watchlist_tab = next(tab for tab in app.tabs if tab.label == "Watchlist")
-    assert len(watchlist_tab.dataframe) >= 1
-    summary_frame = watchlist_tab.dataframe[0].value
+    table_frames = [
+        dataframe.value
+        for dataframe in watchlist_tab.dataframe
+        if dataframe.value is not None and "Symbol" in dataframe.value.columns
+    ]
+    assert table_frames, "watchlist summary table should render inside the expander"
+    summary_frame = table_frames[0]
     assert set(summary_frame["Symbol"]) == {"THYAO", "ASELS"}
     assert set(summary_frame["Replay"]) == {"READY"}
     assert summary_frame["Observer state"].nunique() >= 1
@@ -185,8 +194,11 @@ def test_streamlit_app_watchlist_tab_renders_descriptive_cross_symbol_summary(
     for forbidden in ("Action", "Recommendation", "Signal", "Decision"):
         assert forbidden not in summary_frame.columns
 
-    detail_frame = watchlist_tab.dataframe[1].value
-    assert tuple(detail_frame.columns) == ("Domain", "Status", "Error")
+    detail_frame = next(
+        dataframe.value
+        for dataframe in watchlist_tab.dataframe
+        if dataframe.value is not None and tuple(dataframe.value.columns) == ("Domain", "Status", "Error")
+    )
     assert tuple(detail_frame["Domain"]) == (
         "Observer foundation",
         "Ham evidence",
@@ -200,6 +212,11 @@ def test_streamlit_app_watchlist_tab_renders_descriptive_cross_symbol_summary(
         "Semantic Targeting",
     )
     assert set(detail_frame["Status"]) == {"READY"}
+    # Visual layer: symbol cards and the distance chart render as markup/plotly.
+    card_markup = " ".join(markdown.value for markdown in watchlist_tab.markdown)
+    assert "fd-grid" in card_markup
+    assert "fd-card" in card_markup
+    assert "ASELS" in card_markup
 
 
 def test_target_replay_page_runs_replay_and_renders_descriptive_diagnostics(
