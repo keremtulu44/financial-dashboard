@@ -149,6 +149,79 @@ Add `--volume-round2` to run the five-timeframe Volume authority/risk/shock/prop
 
 The actual history can still be shorter than `--days`: tvDatafeed first returns at most the latest `--max-bars` bars and then the adapter applies the requested date window. The UI reports observed usable first/last candles, closed+complete counts, first external structure event, BOS maturity, and left-boundary status. A requested bar count is never treated as proof that pre-cache structure was observed.
 
+## Watchlist CLIs
+
+Three command-line surfaces keep a multi-symbol watchlist current and measured.
+They stay outside the Streamlit UI on purpose: the UI remains a cache-read-only
+inspection surface.
+
+### Watchlist batch replay
+
+Run the full `MarketAnalysisWorkspace` for many cached symbols and condense each
+replay into one descriptive row (domain health, observer state, reference price,
+nearest target-cluster distances, Stabil Support validity). Rows are appended to
+an append-only JSONL archive, one line per symbol per run:
+
+```bash
+python scripts/watchlist_replay.py \
+  --cache-root ./data/cache \
+  --symbols THYAO,ASELS \
+  --archive storage/watchlist/archive.jsonl
+```
+
+`--watchlist-file` reads one symbol per line (`#` comments allowed); with no
+symbol source the CLI discovers every `SYMBOL__timeframe.parquet` in the cache
+root. `--json` prints the full payload per symbol instead of the compact table;
+`--no-archive` skips the archive append. Symbols that cannot be replayed fail
+visibly as descriptive `ERROR` rows and never stop the batch.
+
+### Watchlist refresh
+
+Incremental right-edge cache refresh per symbol and timeframe. Daily bars come
+from Yahoo Finance (no credentials); intraday bars require the optional `live`
+extra and TradingView access. Freshness is judged with the same causal clock and
+bar-duration contract the engines use, and refresh only fetches a small overlap
+window — older rows are never deleted:
+
+```bash
+# Validate freshness only; never calls a provider:
+python scripts/watchlist_refresh.py --cache-root ./data/cache --cache-only
+
+# Show the fetch plan without fetching:
+python scripts/watchlist_refresh.py --cache-root ./data/cache --dry-run
+
+# Refresh daily bars only:
+python scripts/watchlist_refresh.py --cache-root ./data/cache --timeframes 1d
+
+# Refresh the full canonical timeframe set:
+python scripts/watchlist_refresh.py --cache-root ./data/cache --symbols THYAO,ASELS
+```
+
+### Target visitation measurement
+
+Retrospective, purely descriptive measurement of what price did *after* each
+target cluster became causally available during a historical targeting replay.
+Per cluster occurrence it records envelope touch, Liquidity-anchor hit and
+pass-through within a fixed future-bar horizon, plus per-cluster aggregate rows:
+
+```bash
+python scripts/target_visitation.py \
+  --cache-root ./data/cache \
+  --symbol THYAO \
+  --reference-timeframe 1h \
+  --step 2 \
+  --max-points 60 \
+  --horizon-bars 20
+```
+
+Future bars respect the bar-label contract: intraday measurement starts at the
+bar whose label equals `available_at`; close-labelled daily bars exclude their
+own label. Right-edge points without any future bar are kept in the ledger as
+not measurable and never enter the aggregate denominator. The output carries
+fixed measures (`DESCRIPTIVE_ONLY`, `CAUSAL_FUTURE_BARS_ONLY`, `NO_PREDICTION`)
+and is archived as one JSONL line per run. This is not a hit-probability model
+and produces no trade instructions.
+
 ## Run Streamlit
 
 Use the installed launcher:

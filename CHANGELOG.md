@@ -20,6 +20,10 @@ its current shape at `0.1.0`.
 - Watchlist refresh CLI: incremental right-edge cache refresh per symbol and
   timeframe (Yahoo daily; TradingView intraday when the optional `live` extra
   is installed), with cache-only validation mode and a dry-run report.
+- Target visitation measurement: retrospective per-cluster occurrence ledger
+  and per-cluster aggregates (envelope touch, Liquidity-anchor hit, pass-through
+  within a fixed future-bar horizon) computed on top of the causal targeting
+  historical replay, with a JSONL archive and fixed no-prediction measures.
 
 ### Changed
 
