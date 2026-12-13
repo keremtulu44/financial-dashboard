@@ -33,6 +33,16 @@ its current shape at `0.1.0`.
 
 ### Changed
 
+- Visual overhaul of the Streamlit main page: fixed state-vocabulary color CSS
+  with colored state chips and a per-symbol observer hero strip, a "Nasıl
+  okunur?" reading guide, Watchlist tab rendered as symbol cards with close-series
+  sparklines plus a grouped nearest-target distance bar figure, and the raw
+  summary/domain tables moved into a collapsed detail expander.
+- Main market chart gained a volume context panel (direction-colored bars under
+  the candles); all overlay shapes (structure zones, confluence, conflicts,
+  target clusters, liquidity anchors) are now bound to the price axis so they
+  never smear onto the volume row on subplot figures.
+
 - `daily_context.py` weekly resampling uses `Series.dt.day_of_week` instead of
   the deprecated `Series.dt.weekday` (removes the pandas 4 deprecation warning).
 - `.env.example` now documents the real configuration surface

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import plotly.graph_objects as go
 
+from .axis import add_hline_on_price_axis, add_hrect_on_price_axis
 from financial_dashboard.targeting.models import TargetCluster, TargetClusterKind, TargetingSnapshot
 
 _FILL_COLORS = {
@@ -65,7 +66,8 @@ def add_targeting_layers(
             cluster.kind,
             {"fill": "rgba(110, 119, 129, 0.10)", "line": "rgba(110, 119, 129, 0.55)"},
         )
-        figure.add_hrect(
+        add_hrect_on_price_axis(
+            figure,
             y0=cluster.envelope_low,
             y1=cluster.envelope_high,
             fillcolor=colors["fill"],
@@ -77,14 +79,16 @@ def add_targeting_layers(
             layer="below",
         )
         if cluster.liquidity_anchor is not None:
-            figure.add_hline(
+            add_hline_on_price_axis(
+                figure,
                 y=cluster.liquidity_anchor,
                 line_width=1,
                 line_dash="dot",
                 line_color=colors["line"],
             )
         if cluster.core_low is not None and cluster.core_high is not None:
-            figure.add_hrect(
+            add_hrect_on_price_axis(
+                figure,
                 y0=cluster.core_low,
                 y1=cluster.core_high,
                 line_width=1,
