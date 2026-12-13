@@ -91,7 +91,7 @@ class WatchlistSymbolSummary:
     replay_error: str | None = None
     missing_timeframes: tuple[str, ...] = ()
     cache_statuses: tuple[WatchlistCacheStatus, ...] = ()
-    fingerprint: str | None = None
+    fingerprint: tuple[tuple[str, int, int], ...] | None = None
     as_of: str | None = None
     observer_state: str | None = None
     mtf_pressure: str | None = None

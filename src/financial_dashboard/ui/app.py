@@ -15,6 +15,7 @@ from financial_dashboard.ui.runtime import (
     inspect_symbol_cache,
     replay_cached_workspace,
     runnable_timeframes,
+    watchlist_summaries_from_cache,
 )
 from financial_dashboard.ui.targeting_view_models import (
     target_clusters_frame,
@@ -44,6 +45,10 @@ from financial_dashboard.ui.view_models import (
     volume_risk_transitions_frame,
     volume_shocks_frame,
     zones_frame,
+)
+from financial_dashboard.ui.watchlist_view_models import (
+    watchlist_domain_status_frame,
+    watchlist_summary_frame,
 )
 from financial_dashboard.ui.workspace_view_models import workspace_domain_status_frame
 
@@ -105,6 +110,18 @@ def _cached_workspace(
         timeframes=timeframes,
         pattern_profile=profile,
     )
+
+
+@st.cache_data(show_spinner="Watchlist özeti hesaplanıyor…")
+def _cached_watchlist_summaries(
+    cache_root: str,
+    symbols: tuple[str, ...],
+    profile: str,
+    fingerprints: tuple[tuple[tuple[str, int, int], ...], ...],
+    epoch: int,
+):
+    del fingerprints, epoch
+    return watchlist_summaries_from_cache(cache_root, symbols=symbols, pattern_profile=profile)
 
 
 def _default_cache_root() -> str:
@@ -270,6 +287,7 @@ def main() -> None:
         ham_tab,
         volume_tab,
         targeting_tab,
+        watchlist_tab,
         diagnostics_tab,
     ) = st.tabs(
         (
@@ -280,6 +298,7 @@ def main() -> None:
             "Ham evidence",
             "Volume Participation",
             "Targeting",
+            "Watchlist",
             "Diagnostics",
         )
     )
@@ -621,6 +640,71 @@ def main() -> None:
                     st.info("Aktif cluster evidence kaydı yok.")
                 else:
                     st.dataframe(evidence_frame, width="stretch", hide_index=True)
+
+    with watchlist_tab:
+        st.subheader("Watchlist · cache geneli tanımlayıcı özet")
+        st.caption(
+            "Cache kökünde keşfedilen tüm semboller için tek satırlık workspace "
+            "özeti: domain health, observer state ve en yakın hedef kümesi mesafeleri. "
+            "Her sembol tam workspace replay gerektirir; sonuç cache parmak iziyle "
+            "saklanır. Eksik zaman dilimi olan semboller ERROR satırı olarak açıkça "
+            "gösterilir, sessizce nötr sayılmaz. Bu tablo al/sat sinyali değildir."
+        )
+        if len(symbols) <= 1:
+            st.info("Watchlist özeti için cache'te birden fazla sembol bekleniyor.")
+        else:
+            compute_watchlist = st.toggle(
+                "Watchlist özetini hesapla",
+                value=False,
+                key="watchlist_compute",
+                help="Her sembol için tam workspace replay çalıştırır; ilk hesaplama "
+                "sembol sayısına göre dakikalar sürebilir.",
+            )
+            if len(symbols) > 20:
+                st.warning(
+                    f"Cache'te {len(symbols)} sembol keşfedildi; ilk hesaplama uzun sürebilir.",
+                    icon="⏳",
+                )
+            if not compute_watchlist:
+                st.info(f"{len(symbols)} sembol keşfedildi; özet hesaplaması kapalı.")
+            else:
+                watchlist_fingerprints = tuple(
+                    cache_fingerprint(cache_root, symbol=symbol) for symbol in symbols
+                )
+                try:
+                    summaries = _cached_watchlist_summaries(
+                        cache_root,
+                        tuple(symbols),
+                        profile,
+                        watchlist_fingerprints,
+                        st.session_state.cache_epoch,
+                    )
+                except Exception as error:
+                    st.error(
+                        f"Watchlist özeti hesaplanamadı: {type(error).__name__}: {error}"
+                    )
+                else:
+                    st.dataframe(
+                        watchlist_summary_frame(summaries),
+                        width="stretch",
+                        hide_index=True,
+                    )
+                    detail_symbol = st.selectbox(
+                        "Domain durumu detayı",
+                        [summary.symbol for summary in summaries],
+                        key="watchlist_detail_symbol",
+                    )
+                    chosen = next(
+                        summary for summary in summaries if summary.symbol == detail_symbol
+                    )
+                    if chosen.is_ready:
+                        st.dataframe(
+                            watchlist_domain_status_frame(chosen),
+                            width="stretch",
+                            hide_index=True,
+                        )
+                    else:
+                        st.error(chosen.replay_error or "Replay hatası bilinmiyor.")
 
     with diagnostics_tab:
         st.subheader("Workspace domain health")

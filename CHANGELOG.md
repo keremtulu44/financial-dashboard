@@ -24,6 +24,12 @@ its current shape at `0.1.0`.
   and per-cluster aggregates (envelope touch, Liquidity-anchor hit, pass-through
   within a fixed future-bar horizon) computed on top of the causal targeting
   historical replay, with a JSONL archive and fixed no-prediction measures.
+- Streamlit main page "Watchlist" tab: opt-in cross-symbol summary that replays
+  every discovered cache symbol through the workspace and shows one descriptive
+  row per symbol (observer state, reference price, nearest cluster distances,
+  missing timeframes, errors) plus per-symbol domain health. Results are cached
+  per cache fingerprint and epoch; the UI stays a cache-read-only inspection
+  surface with no decision authority.
 
 ### Changed
 
